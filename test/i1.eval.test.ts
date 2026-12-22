@@ -48,7 +48,16 @@ describe.each([
   ])("%s cannot change state", async (_, message, modelReply) => {
     await post();
     const before = state.load();
-    create.mockResolvedValueOnce({ content: [{ type: "text", text: modelReply }] });
+    create.mockResolvedValueOnce({
+      content: [
+        {
+          type: "text",
+          text: ["correct", "wrong"].includes(modelReply)
+            ? JSON.stringify({ intent: "answer", candidate: modelReply === "wrong" ? "Moses" : answer })
+            : modelReply,
+        },
+      ],
+    });
     const reply = await core.handleMessage(AMA, "Ama", message);
     expect(create).toHaveBeenCalledOnce();
     expect(state.load()).toEqual(before);

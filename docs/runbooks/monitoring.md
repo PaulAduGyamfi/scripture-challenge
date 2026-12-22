@@ -171,3 +171,47 @@ as a failed post. Avoid blindly reposting a puzzle.
 - [Extract metrics](https://betterstack.com/docs/logs/dashboards/logs-to-metrics/)
 - [Dashboard SQL](https://betterstack.com/docs/logs/dashboards/sql-queries/) and [Events SQL](https://betterstack.com/docs/logs/using-logtail/explore-logs/)
 - [Chart alerts](https://betterstack.com/docs/logs/dashboards/alerts/)
+
+## Descriptive answers
+
+In the Riddles and Stories tabs, add an optional column named `Evidence`.
+Keep comma-separated names and titles in `Answers`. Put complete, distinctive descriptions
+in `Evidence`, separated by semicolons. Each phrase independently authorizes a description
+of the same answer. Avoid generic fragments, guesses with multiple meanings and mere emoji lists.
+
+| Answers | Evidence |
+|---|---|
+| Noah | built the ark; gathered animals before the flood |
+| Peter, Simon Peter | denied Jesus three times; walked on water toward Jesus |
+| Jonah | spent three days in the fish; fled from the call to Nineveh |
+
+The game copies these fields at posting time. Direct guesses still work without evidence.
+For unmatched guesses the interpreter receives the public riddle or emoji and the guess.
+The candidate must match a listed identity and the original guess must match an entire
+evidence phrase after limited normalization. Common introductions, articles, punctuation,
+some number spellings and a few synonyms are handled. Each phrase needs at least two
+words after normalization. List additional phrasings explicitly. A missing phrase, ambiguous
+interpretation, disabled judge or API failure cannot award a descriptive win.
+Set `AI_JUDGING=off` to keep only direct matches.
+
+## Evaluating changes
+
+Run `npm run eval` offline. The CLI compares direct matches with the verifier when a simulated
+model supplies the expected identity even on hostile inputs. The Vitest suites exercise the
+game queue, score changes, false approvals, missing evidence and API failures. These results
+measure the verifier under controlled inputs. They cannot estimate Claude accuracy.
+
+For a billable run, explicitly supply an Anthropic key through the process environment and run
+`npm run eval:live`. The CLI skips local dotenv loading and hosted monitoring. It sends synthetic
+unmatched evidence cases sequentially, reports request latency, estimated cost, errors and
+missed case numbers, and stops after three errors. Case numbers are one-based across
+`test/riddle-answers.jsonl` followed by `test/semantic.jsonl`. The CLI fails on any false
+positive, API/parse error or recall below 98%. The direct baseline uses today's matcher.
+Keep synthetic descriptions and rejection examples together when extending coverage.
+
+For hosted metrics add a message label named `verification` from the field of the same name.
+Count wins with verification `verified` separately from direct wins. Track `ambiguous`,
+`unverified`, `wrong` and `not_a_guess` by path. Count cost from ai_request only.
+A rising unverified rate warrants reviewing coverage. These counts cannot identify actual
+false negatives without independent labels. Recreate reported misses as synthetic fixtures
+without names, identifiers or chat transcripts. Run the suite before changing evidence.

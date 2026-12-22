@@ -150,3 +150,16 @@ it("bounds both the waiting batch and concurrent requests", async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect(batch(1)).toHaveLength(50);
 });
+
+it("exports verification categories without candidate or evidence text", async () => {
+  for (const verification of ["verified", "unverified", "ambiguous", "sensitive"])
+    monitor({ ...message, verification, candidate: "sensitive", evidence: ["sensitive"] });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(batch().map((r: { verification?: string }) => r.verification)).toEqual([
+    "verified",
+    "unverified",
+    "ambiguous",
+    undefined,
+  ]);
+  expect(JSON.stringify(batch())).not.toContain("sensitive");
+});

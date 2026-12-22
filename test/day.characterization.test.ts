@@ -71,7 +71,9 @@ vi.mock("../src/ai", () => ({
   makeHint: vi.fn(async () => "behest; lifelong"),
   celebrate: vi.fn(async (name: string) => `Haaaa! ${name} has been eating the Word!`),
   makeEmoji: vi.fn(async () => "🐋🙏🌊"),
-  judgeStoryGuess: vi.fn(async (text: string) => (text === fakes.judgedCorrect ? "correct" : "not_a_guess")),
+  judgeStoryGuess: vi.fn(async (text: string) =>
+    text === fakes.judgedCorrect ? { intent: "answer", candidate: "Jonah" } : "not_a_guess"
+  ),
   judgeRiddleGuess: vi.fn(async () => "not_a_guess"),
 }));
 

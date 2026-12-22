@@ -152,3 +152,18 @@ it.each(["write", "rename"])("preserves the previous save when %s fails", stage 
   state.save(previous);
   expect(fs.existsSync("state.json.tmp")).toBe(false);
 });
+
+it("loads both games from before evidence was supported", () => {
+  const common = { answers: ["Noah"], closed: false, postedAt: 1, winner: null };
+  fs.writeFileSync(
+    "state.json",
+    JSON.stringify({
+      ...state.load(),
+      riddle: { ...common, riddle: "Who?" },
+      emojiGame: { ...common, story: "Flood", emoji: "🌊" },
+    })
+  );
+  const legacy = state.load();
+  expect(legacy.riddle?.evidence).toEqual([]);
+  expect(legacy.emojiGame?.evidence).toEqual([]);
+});

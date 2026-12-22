@@ -1,3 +1,4 @@
+import { isAnswerAttempt } from "./answer-intent";
 import { BOOKS, type Book, type Guess, type Scripture } from "../types";
 
 const ALIASES: Record<string, Book> = {
@@ -186,7 +187,7 @@ const words = (s: string): string[] =>
 
 // True if two words match, allowing one typo in words of `minLength`+ letters:
 // a wrong, missing or extra letter, or two neighbouring letters swapped ("golaith")
-function closeEnough(a: string, b: string, minLength = 4): boolean {
+export function closeEnough(a: string, b: string, minLength = 4): boolean {
   if (a === b) return true;
   if (Math.min(a.length, b.length) < minLength || Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) {
@@ -278,11 +279,16 @@ const SMALL_WORDS = new Set(["the", "a", "an", "and", "of", "in", "on", "to", "h
 // appear ("goliath" or "david and goliath"), with extra chatter around it. Typos are only forgiven
 // in names of 6+ letters, because short Bible names are often one letter apart (abel/babel, dagon/dragon).
 export function namesStory(message: string, answers: string[]): boolean {
+  if (!isAnswerAttempt(message)) return false;
   const plain = (t: string) => words(t.replace(/['’]s\b/gi, "")); // "noah's ark" -> noah, ark
   const said = plain(message);
   return answers.some(answer => {
     const needed = plain(answer).filter(w => !SMALL_WORDS.has(w));
     const same = (s: string, w: string) => s === `${w}s` || w === `${s}s` || closeEnough(s, w, 6); // noahs = noah
+    // Each side of a pair must contribute to the same listed answer.
+    const parts = message.split(/\band\b|&/i);
+    if (parts.length > 1 && !parts.every(part => plain(part).some(s => needed.some(w => same(s, w)))))
+      return false;
     return needed.length > 0 && needed.every(w => said.some(s => same(s, w)));
   });
 }

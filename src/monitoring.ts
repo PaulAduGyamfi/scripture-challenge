@@ -24,6 +24,13 @@ function externalEvent(record: Record<string, unknown>) {
         latencyMs,
         path: category(record.path, ["ai_ref", "ai_emoji", "ai_riddle", "deterministic", "ignored"]),
         verdict: category(record.verdict, ["win", "late", "onTrack", "wrong", "ignored", "error"]),
+        verification: category(record.verification, [
+          "verified",
+          "unverified",
+          "ambiguous",
+          "wrong",
+          "not_a_guess",
+        ]),
         rejectedAiWin: record.rejectedAiWin === true,
       };
     case "ai_request":
@@ -44,6 +51,8 @@ function externalEvent(record: Record<string, unknown>) {
         ]),
         model: category(record.model, ["claude-haiku-4-5-20251001"]),
         outcome: category(record.outcome, [
+          "answer",
+          "ambiguous",
           "correct",
           "wrong",
           "not_a_guess",

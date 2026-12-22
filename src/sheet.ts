@@ -78,6 +78,7 @@ export async function loadScriptures(): Promise<Scripture[]> {
 // ---------- Stories tab, for Emoji Bible ----------
 const StoryRow = z.object({
   Story: z.string().trim().min(1, "Story is empty"),
+  Evidence: z.string().trim().optional(),
   Answers: z.string().trim().min(1, "Answers is empty"),
   Reference: z.string().trim().optional(),
   Emoji: z.string().trim().optional(),
@@ -99,6 +100,13 @@ export async function loadStories(): Promise<Story[]> {
       }
       good.push({
         story: r.data.Story,
+        ...(r.data.Evidence
+          ? {
+              evidence: r.data.Evidence.split(";")
+                .map(e => e.trim())
+                .filter(Boolean),
+            }
+          : {}),
         answers: r.data.Answers.split(",")
           .map(a => a.trim())
           .filter(Boolean),
@@ -121,6 +129,7 @@ export async function loadStories(): Promise<Story[]> {
 // ---------- Riddles tab, for the Bible Riddle ----------
 const RiddleRow = z.object({
   Riddle: z.string().trim().min(1, "Riddle is empty"),
+  Evidence: z.string().trim().optional(),
   Answers: z.string().trim().min(1, "Answers is empty"),
   Reference: z.string().trim().optional(),
 });
@@ -141,6 +150,13 @@ export async function loadRiddles(): Promise<Riddle[]> {
       }
       good.push({
         riddle: r.data.Riddle,
+        ...(r.data.Evidence
+          ? {
+              evidence: r.data.Evidence.split(";")
+                .map(e => e.trim())
+                .filter(Boolean),
+            }
+          : {}),
         answers: r.data.Answers.split(",")
           .map(a => a.trim())
           .filter(Boolean),

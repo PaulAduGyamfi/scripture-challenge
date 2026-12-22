@@ -33,13 +33,15 @@ These break the decision today. Remove each line when a PR fixes it.
 5. `makeEmoji`: only ASCII letters and digits are rejected, so letters from other scripts would pass. R-19.
 
 R-01 is resolved. Bible Riddle and Emoji Bible wins require a deterministic match against
-the sheet answers. The judges can still trigger a 🤔 reaction. `AI_JUDGING=off` disables them.
+the sheet answers. For descriptive guesses, code must verify both a proposed identity against
+the listed answers and the full original guess against a reviewed Evidence phrase. Neither the
+answer list nor evidence is provided to the interpreter. The judges can still trigger a 🤔 reaction. `AI_JUDGING=off` disables them.
 
 ## Consequences
 
 - New AI features need a deterministic check, or no power over points, state or posts, before they
   can merge. Reviewers check this against I1.
-- Some free-text answers that a person would accept ("the man who built the ark") can't win
+- Unlisted descriptions that a person would accept can't win
   until a deterministic way to accept them exists, or a reviewed exception is recorded in a new ADR.
 - Removing exceptions 3–5 is migration work. TODO(owner): choose the phase or PR for each.
 - Changes to `src/ai.ts` or prompts also need eval runs once evals exist (AGENTS.md Testing 2).
