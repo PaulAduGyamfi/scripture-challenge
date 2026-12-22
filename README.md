@@ -209,10 +209,13 @@ alerts and a verification checklist.
 | --- | --- |
 | `BETTER_STACK_SOURCE_TOKEN` | Private token for the log source |
 | `BETTER_STACK_INGESTING_HOST` | Bare ingesting hostname, without `https://`. Forwarding requires both source settings. |
-| `HEALTHCHECK_MORNING_URL` | Private heartbeat URL for the scheduled 7 AM puzzle |
-| `HEALTHCHECK_REVIEW_URL` | Private heartbeat URL for the scheduled 2 PM review |
+| `HEALTHCHECK_MORNING_URL` | Private ping URL for the scheduled 7 AM puzzle |
+| `HEALTHCHECK_RIDDLE_URL` | Private ping URL for the scheduled 10 AM Bible Riddle |
+| `HEALTHCHECK_REVIEW_URL` | Private ping URL for the scheduled 2 PM review |
+| `HEALTHCHECK_EMOJI_URL` | Private ping URL for the scheduled 7 PM Emoji Bible |
 
-Heartbeat monitoring works independently of log forwarding. Only successful
+**Missed posts.** [Healthchecks.io](https://healthchecks.io/docs/) monitors the four
+scheduled games independently of Better Stack log forwarding. Only successful
 scheduled sends trigger pings. Manual posts and skipped reviews send none.
 
 **Local logs.** Run `pm2 logs scripture-bot --lines 100` to see recent events

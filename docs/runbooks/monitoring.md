@@ -1,7 +1,7 @@
 # Scripture Challenge monitoring
 
 Use a private Better Stack dashboard for game activity, AI usage and errors. Use
-heartbeats to detect missed posts even if the bot is completely offline. Both
+[Healthchecks.io](https://healthchecks.io/docs/) to detect missed posts even if the bot is completely offline. Both
 features are optional and independent.
 
 ## Connect a source
@@ -92,7 +92,7 @@ GROUP BY time, series
 For a dedicated alert chart add `AND label('outcome') = 'error'` before GROUP BY.
 Try a threshold above zero in a five-minute window and choose a notification recipient.
 For failed heartbeat HTTP calls use the same count query with event `healthcheck`
-and series `label('slot')`. Successful pings appear in the heartbeat monitor.
+and series `label('slot')`. Successful pings appear in Healthchecks.io.
 
 ### Processing time
 
@@ -135,13 +135,14 @@ before debugging chart labels.
 
 ## Alert on missed games
 
-Create four **Uptime → Heartbeats** monitors. Use the bot's schedule and time zone,
-verify the next expected run against the local game time, and allow a grace period
-of ten minutes. If the monitor uses UTC, adjust for daylight saving time.
-Set the notification recipient and put each private heartbeat URL in the
-matching runtime variable.
+In Healthchecks.io, create one check per game. Choose a
+[cron schedule](https://healthchecks.io/docs/cron/) and set the time zone to
+the bot's `TZ_NAME` (default `America/New_York`). Set a 10-minute grace period
+and verify the next run against the local game time. Enable the notification
+integrations you want for each check. Copy each private ping URL into the
+matching runtime variable and restart the bot between games.
 
-| Monitor | Local cron schedule | Variable |
+| Check | Local cron schedule | Variable |
 | --- | --- | --- |
 | Morning puzzle | `0 7 * * *` | `HEALTHCHECK_MORNING_URL` |
 | Bible Riddle | `0 10 * * *` | `HEALTHCHECK_RIDDLE_URL` |
@@ -159,8 +160,8 @@ as a failed post. Avoid blindly reposting a puzzle.
 - On a test source confirm that a deterministic guess and an AI guess both omit
   `snippet`, `hashedSenderId` and player details in Live tail.
 - Check that one successful AI request contributes its cost exactly once.
-- Use a disposable heartbeat monitor to test notification delivery.
-- To disable, pause the affected alerts, unset the corresponding runtime variables
+- Use a disposable Healthchecks.io check to test notification delivery.
+- To disable, pause the affected Healthchecks.io checks or Better Stack alerts, unset the corresponding runtime variables
   and restart between games. Revoke unused tokens in Better Stack. Local PM2
   logging continues independently.
 
@@ -169,4 +170,4 @@ as a failed post. Avoid blindly reposting a puzzle.
 - [HTTP ingestion](https://betterstack.com/docs/logs/ingesting-data/http/logs/)
 - [Extract metrics](https://betterstack.com/docs/logs/dashboards/logs-to-metrics/)
 - [Dashboard SQL](https://betterstack.com/docs/logs/dashboards/sql-queries/) and [Events SQL](https://betterstack.com/docs/logs/using-logtail/explore-logs/)
-- [Chart alerts](https://betterstack.com/docs/logs/dashboards/alerts/) and [heartbeats](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/)
+- [Chart alerts](https://betterstack.com/docs/logs/dashboards/alerts/)
