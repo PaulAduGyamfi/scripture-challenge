@@ -1,4 +1,4 @@
-import { it, expect, vi, afterEach } from "vitest";
+import { it, expect, vi, afterEach, beforeAll } from "vitest";
 import { pingHealthcheck } from "../src/healthcheck";
 import { logger } from "../src/logger";
 
@@ -32,4 +32,50 @@ it.each(["ok", "offline", "timeout", "http"])("uses a bounded GET and fails open
   expect(get).toHaveBeenCalledWith(url, { method: "GET", signal: expect.any(AbortSignal) });
   expect(warn).toHaveBeenCalledTimes(outcome === "ok" ? 0 : 1);
   expect(JSON.stringify(warn.mock.calls)).not.toContain(url);
+});
+
+const jobs = new Map<string, () => void>();
+const send = vi.fn();
+beforeAll(async () => {
+  vi.doMock("node-cron", () => ({
+    default: { schedule: (time: string, job: () => void) => jobs.set(time, job) },
+  }));
+  vi.doMock("../src/config", () => ({
+    optionalEnv: (key: string) => (key === "GROUP_ID" ? "group" : undefined),
+  }));
+  vi.doMock("../src/core", async () => ({
+    ...(await import("../src/schedule")),
+    newRiddle: async () => "riddle",
+    newEmojiGame: async () => "emoji",
+  }));
+  vi.doMock("whatsapp-web.js", () => ({
+    LocalAuth: vi.fn(),
+    Client: class {
+      on = vi.fn();
+      initialize = vi.fn().mockResolvedValue(undefined);
+      sendMessage = send;
+    },
+  }));
+  const on = vi.spyOn(process, "on").mockReturnValue(process);
+  vi.stubEnv("TZ", process.env.TZ);
+  await import("../src/bot");
+  on.mockRestore();
+});
+
+it.each(["riddle", "emoji"] as const)("pings only after the scheduled %s send succeeds", async slot => {
+  const { SCHEDULE } = await import("../src/schedule");
+  const run = jobs.get(SCHEDULE[slot])!;
+  const url = "https://example.invalid/" + slot;
+  vi.stubEnv(`HEALTHCHECK_${slot.toUpperCase()}_URL`, url);
+  const get = vi.fn().mockResolvedValue(new Response(null));
+  vi.stubGlobal("fetch", get);
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  send.mockRejectedValueOnce(new Error("offline"));
+  run();
+  await vi.waitFor(() => expect(error).toHaveBeenCalled());
+  expect(get).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(undefined);
+  run();
+  await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(1), { timeout: 300 });
+  expect(get).toHaveBeenCalledWith(url, expect.anything());
 });

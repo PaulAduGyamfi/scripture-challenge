@@ -60,7 +60,7 @@ function externalEvent(record: Record<string, unknown>) {
         dt,
         event,
         error,
-        slot: category(record.slot, ["morning", "review"]),
+        slot: category(record.slot, ["morning", "riddle", "review", "emoji"]),
         status: metric(record.status),
       };
     default:
