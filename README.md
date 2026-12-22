@@ -1,318 +1,332 @@
 # Scripture Challenge 📖
 
-A daily Bible verse challenge for church WhatsApp groups. Every morning the bot posts a verse as an acronym, and members race to name the reference, decode the words, or both.
+A WhatsApp Bible game for one church group. Each morning, the bot posts the first
+letter of every word in a verse. Players race to give the reference, decode the
+words, or do both for the most points.
 
-**In production.** Running in a real church WhatsApp group since October 2026.
+> 📜 **TLIMS; ISNW**
+>
+> **Winning reply** · Psalm 23:1 — The LORD is my shepherd; I shall not want.
 
-- **44 people** have posted in the group
-- **~40 player messages a day** on game days (busiest: 112)
-- **6–18 different people** posting on a typical day
-- 7 scheduled posts a day, judged and scored automatically
+[How to play](#how-to-play) · [Commands](#commands) · [Setup](#setup) ·
+[Monitoring](#monitoring) · [Updating](#updating) · [Backups](#backups) ·
+[Development](#development) · [Troubleshooting](#troubleshooting)
 
-```
-☀️ *Good morning! Today's scripture*
+The bot has run in a church group since October 2026. An early snapshot of the
+group showed 44 people had posted, with 6–18 participants on a typical day and
+about 40 player messages per game day (112 on the busiest day).
 
-📜 *TLIMS; ISNW*
+## How to play
 
-💬 Reply with the reference, the decoded words, or both for the most points 🎯
-🏆 First correct answer wins! ⏱️ Go go go!
-```
+Reply in the group. For example, `John 3:16`, `jn 3 16` and the decoded words
+can all count. The bot allows some typos and can ask Claude to interpret a
+reference written in words. The game checks the result against the verse.
 
-> Psalm 23:1, "The LORD is my shepherd; I shall not want."
+### Schedule
 
-## How the game works
+All times use the church's time zone (`TZ_NAME`). The bot sends a reminder
+ten minutes before each scheduled game when applicable.
 
-| Time | What happens |
-|---|---|
-| 7:00 AM | Today's verse is posted as an acronym |
-| 10:00 AM | 🧩 Bible Riddle, open until 12 PM (answer revealed if nobody got it) |
-| 12:00 PM | Extra hint, written by AI (the speed bonus ends) |
-| 2:00 PM | 🔁 Midday Review: a verse from 2+ weeks ago, open until 5 PM |
-| 5:00 PM | Midday Review closes (answer revealed if nobody got it) |
-| 6:00 PM | Last hint: the book of the Bible |
-| 7:00 PM | 😀 Emoji Bible: name the Bible story told in emoji, open until 8 PM |
-| 9:00 PM | If nobody got it, the answer is revealed and the day closes |
-| Sunday 8:05 PM | Weekly standings |
-| Dec 31, 8 PM | Season finale |
+| Local time | What happens |
+| --- | --- |
+| 7:00 AM | Morning Scripture opens. The first correct reply wins. |
+| 10:00 AM–noon | Bible Riddle asks players to identify a person, place or answer from a clue. |
+| Noon | If the morning puzzle is unsolved, the first extra hint ends the speed bonus. |
+| 2:00–5:00 PM | Midday Review brings back a previous morning verse. |
+| 6:00 PM | If the morning puzzle is still unsolved, the bot names the book. |
+| 7:00–8:00 PM | Emoji Bible asks players to name the story behind the emoji. |
+| 9:00 PM | The bot reveals the morning answer if nobody solved it. |
+| Sunday, 8:05 PM | Weekly standings |
+| December 31, 8:00 PM | Season finale |
 
-**Points**
+Bible Riddle and Emoji Bible each need an optional sheet tab. Midday Review
+starts when at least 10 distinct earlier references are eligible. It excludes
+the most recent 14 puzzles, today's reference and verses removed from the sheet.
 
-| Answer | Points |
-|---|---|
-| Reference + decoded words | 10 |
-| Reference only (John 3:16) | 6 |
-| Decoded words only | 3 |
-| Speed bonus, before any hint | +5 within 30 min, +3 within 2 hr, +1 within 4 hr |
-| The start of the verse (half the clue or more) or 5 words in a row from it, before anyone wins | +1, once, and the puzzle stays open |
-| One of the next 3 correct answers after the winner | +1 |
-| Midday Review (first correct only) | 5 / 3 / 2 for both / reference / decoded |
-| Bible Riddle (first correct only) | 3 |
-| Emoji Bible (first correct only) | 2 |
+### Scoring
 
-- **Forgiving answers:** the bot understands "jn 3 16", "first john 4:8", "Song of Solomon 2:1" and similar. Messier guesses like "john three sixteen" are read by AI.
-- **Typos are fine:** decoded words can have small typos, or a word missing.
-- **Reactions instead of spam:** wrong references get a 🤔 reaction instead of a message.
-- **Streaks and badges:** solving on days in a row builds a streak, and players earn badges (🌱 First Fruits, 📖 Word Eater, 🔥 On Fire…).
-- **Seasons and weeks:** each calendar year is a season, and the weekly board resets every Monday.
+| First correct answer | Morning Scripture | Midday Review |
+| --- | ---: | ---: |
+| Reference and decoded words | 10 | 5 |
+| Reference only | 6 | 3 |
+| Decoded words only | 3 | 2 |
 
-**Commands anyone can send in the group**
+- **Speed bonus** — The morning winner earns an extra 5 points within 30 minutes,
+  3 within 2 hours or 1 within 4 hours. Only the best applicable bonus counts.
+  An extra hint ends eligibility. A hint included in the original post doesn't.
+- **Partial credit** — Before anyone wins, earn 1 point once per morning puzzle
+  by giving at least half the clue from the start (minimum four words) or quoting
+  five consecutive words from the verse. The puzzle stays open.
+- **Late solves** — The next three different morning solvers earn 1 point each.
+  Later correct solves still count toward streaks.
+- **Bible Riddle and Emoji Bible** — The first correct answer earns 3 and 2 points,
+  respectively. Only a match against an accepted sheet answer can win. An AI
+  judgment alone cannot award points or close either game.
+- **Streaks and badges** — Solve the morning puzzle on consecutive days to build
+  a streak. Check `!me` for badges. Weeks start on Monday and seasons follow the calendar year.
 
-| Command | Shows |
-|---|---|
-| `!today` | Today's puzzle, the hints so far, and who solved it |
-| `!schedule` | What happens at what time |
-| `!help` | Rules and commands |
-| `!leaderboard` | Season standings |
-| `!week` | This week's standings |
-| `!me` | Your points, streak and badges |
-| `!streak` | Your current streak |
-| `!commands` | Just the list of commands |
+## Commands
 
-The admin can also send `!new`, `!grouphint`, `!reveal`, `!review`, `!closereview`, `!riddle`, `!closeriddle`, `!emoji` and `!closeemoji` to run a step early, which is handy for testing.
+| Send in the group | What you get |
+| --- | --- |
+| `!today` or `!puzzle` | Today's puzzle, hints and result |
+| `!schedule` | Game times |
+| `!leaderboard` or `!week` | Season or weekly standings |
+| `!me` or `!streak` | Your stats and badges or your current streak |
+| `!help` or `!commands` | Rules and commands or just the command list |
 
-**About the Midday Review:** it reuses verses the group had at least 14 puzzles ago, so it never uses up your sheet faster. It's also good for memorising Scripture. It switches on by itself once there are 10 old verses to choose from, about 3–4 weeks after you start.
+**Admin commands change the live game.** Only the configured `ADMIN_ID` can
+run them. Use the [simulator](#trying-it-without-whatsapp) for practice.
 
-## Before you start
-
-You'll need:
-
-- **A spare phone number for the bot.** The bot logs into WhatsApp the way WhatsApp Web does. Use a number you don't mind dedicating to it, not your personal one. The bot ignores messages sent from its own number, so you'll play from your usual phone.
-- **A computer that stays on.** A small Linux server is best. A $6–12/month VPS with at least 1–2 GB of RAM works, because the bot runs a hidden Chrome browser.
-- **Node.js 22 or newer.**
-- **A Claude API key** from [console.anthropic.com](https://console.anthropic.com). Usage is light: the AI is only used for hints, cheers and the occasional messy guess.
-- **A Google account**, for the sheet of verses.
-
-> ⚠️ This bot uses [whatsapp-web.js](https://github.com/pedroslopez/whatsapp-web.js), an unofficial WhatsApp client. WhatsApp doesn't officially support bots on personal accounts, so there's a small risk of the number being banned. That's another reason to use a spare number.
+| Game | Admin commands |
+| --- | --- |
+| Morning Scripture | `!new`, `!grouphint`, `!reveal` |
+| Bible Riddle | `!riddle`, `!closeriddle` |
+| Midday Review | `!review`, `!closereview` |
+| Emoji Bible | `!emoji`, `!closeemoji` |
 
 ## Setup
 
-### 1. Make your verse sheet
+You'll need Node.js 22 or newer, an always-on computer that can run Chrome,
+a Google Sheet, a [Claude API key](https://console.anthropic.com/) and a
+dedicated WhatsApp number in the group.
 
-Create a Google Sheet with these column headers in row 1, spelled exactly like this:
+> [whatsapp-web.js](https://github.com/pedroslopez/whatsapp-web.js) is an
+> unofficial client. The account could be restricted. Use a spare number for
+> the bot and play from a different account.
+
+### 1. Prepare the Google Sheet
+
+Use the headers below exactly. Publish each game tab separately through
+**File → Share → Publish to web**. Select the tab, choose CSV and copy its
+published URL. Keep private information out of published tabs.
+
+#### Morning verses
 
 | Book | Chapter | VerseStart | VerseEnd | Clue | Text | Acronym | Hint | Translation |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Psalms | 23 | 1 | | The LORD is my shepherd; I shall not want. | | | | KJV |
 | John | 3 | 16 | | For God so loved the world | For God so loved the world, that he gave his only begotten Son... | | | KJV |
-| Romans | 8 | 38 | 39 | neither death, nor life, nor angels | For I am persuaded, that neither death, nor life... | | | KJV |
 
-| Column | Required? | What it's for |
-|---|---|---|
-| Book | ✅ | Full name or a common short form (Jn, Ps, 1 Cor) |
-| Chapter | ✅ | Number |
-| VerseStart | ✅ | Number |
-| VerseEnd | | For a range like 38–39. Leave empty for one verse. |
-| Clue | ✅ | The words that become the acronym. End with `.` for a full verse; otherwise the puzzle ends in `...` |
-| Text | | The full verse, shown when someone wins. Defaults to the clue. |
-| Acronym | | Your own acronym, if you don't want the automatic one |
-| Hint | | A hint posted with the puzzle |
-| Translation | | Shown after the reference, like "John 3:16 (KJV)" |
+- **Required** — `Book` accepts common abbreviations. Use positive integers for
+  `Chapter` and `VerseStart`. Put the words players should decode in `Clue`.
+- **Ranges and text** — Fill in `VerseEnd` for a range. Put the full passage in
+  `Text` if the clue is an excerpt. Otherwise the bot uses the clue as the text.
+- **Presentation** — A clue ending in a period, exclamation mark or question mark
+  produces a complete acronym. Other clues get a trailing ellipsis. Use `Acronym`
+  to override it, `Hint` for an opening hint and `Translation` for the version.
 
-Then publish it: **File → Share → Publish to web**, choose the sheet and **Comma-separated values (.csv)**, and copy the link. You can add verses anytime, because the bot re-reads the sheet each morning. Rows with mistakes are skipped and logged, and never crash the bot.
+#### Stories and Riddles (optional)
 
-#### Optional: the Stories tab, for Emoji Bible
-
-Add a second tab called **Stories** with these headers:
+**Stories** supplies Emoji Bible. Provide `Story` and `Answers`. If `Emoji`
+is blank, Claude generates the clue.
 
 | Story | Answers | Reference | Emoji |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Jonah and the big fish | jonah | Jonah 1–2 | |
 | David and Goliath | goliath, david and goliath | 1 Samuel 17 | 🧒🪨🗡️🗿 |
 
-- **Story** (required): the name, shown when someone gets it.
-- **Answers** (required): words that count as correct, separated by commas. Any one is enough, and small typos are fine.
-- **Reference**: shown with the answer.
-- **Emoji**: your own clue. Leave it empty and the AI makes one.
-
-Publish this tab on its own (**File → Share → Publish to web**, choose **Stories** and **CSV**). Each tab gets its own link, and that link goes in `STORIES_CSV_URL`. Without it, Emoji Bible simply doesn't run.
-
-#### Optional: the Riddles tab, for the Bible Riddle
-
-Add another tab called **Riddles** with these headers:
+**Riddles** supplies Bible Riddle. Provide `Riddle` and `Answers`. The first
+listed answer is the one the bot reveals.
 
 | Riddle | Answers | Reference |
-|---|---|---|
-| I built a boat on dry land and waited for rain. Who am I? | noah | Genesis 6–9 |
+| --- | --- | --- |
+| I built a boat on dry land and waited for rain. Who am I? | noah, the man who built the ark | Genesis 6–9 |
 | My strength was in my hair. Who am I? | samson | Judges 16 |
 
-- **Riddle** (required): posted at 10 AM exactly as written.
-- **Answers** (required): words that count as correct, separated by commas. The first one is shown as the answer. Small typos are fine, and the AI also accepts the right answer in other words ("the man who built the ark").
-- **Reference**: shown with the answer.
+For both tabs, separate accepted alternatives with commas in one `Answers` cell.
+The matcher tolerates some spelling variations. Include descriptions you want
+to accept, as in the Noah example. `Reference` is optional.
 
-Publish it the same way as the Stories tab, and put its link in `RIDDLES_CSV_URL`. Without it, the Bible Riddle simply doesn't run.
-
-### 2. Get the code
-
-On your server:
+### 2. Install the bot
 
 ```bash
 git clone https://github.com/PaulAduGyamfi/scripture-challenge.git
 cd scripture-challenge
 npm ci
 npm run build
-```
-
-If Chrome won't start later on a fresh Linux server, install its system libraries:
-
-```bash
-npx puppeteer browsers install chrome --install-deps
-```
-
-### 3. Fill in your settings
-
-```bash
 cp .env.example .env
-nano .env
 ```
 
-| Setting | What to put |
-|---|---|
-| `ANTHROPIC_API_KEY` | Your Claude API key |
-| `SHEET_CSV_URL` | The CSV link from step 1 |
-| `STORIES_CSV_URL` | Optional: the Stories tab's CSV link, for Emoji Bible |
-| `RIDDLES_CSV_URL` | Optional: the Riddles tab's CSV link, for the Bible Riddle |
-| `GROUP_ID` | Leave empty for now (step 4) |
-| `ADMIN_ID` | Leave empty for now (step 4) |
-| `TZ_NAME` | Your church's time zone, like `America/Chicago`, `Europe/London` or `Africa/Accra` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). All posting times use this zone. |
+Copy the example only on a fresh installation. Keep the configuration, session
+files, logs and backups private. If Chrome lacks system libraries on Linux,
+see [Troubleshooting](#troubleshooting).
 
-### 4. Log in and find your group
+### 3. Configure the game
 
-```bash
-npm start
-```
+Edit the new `.env` using [the settings example](.env.example) as a reference.
 
-1. **Scan the QR code.** A QR code appears in the terminal. On the bot's phone, go to **WhatsApp → Settings → Linked devices → Link a device** and scan it.
-2. **Get the group ID.** Once it says `Bot is ready`, send a message in your group from any phone. The bot prints `Group ID: 1203...@g.us`. Put that in `.env` as `GROUP_ID`. If it prints several groups, send a message in yours and use the ID that appears right after.
-3. **Restart.** Press `Ctrl+C` and run `npm start` again.
-4. **Get your admin ID.** Send a message in the group from **your own** phone. The bot prints `Message from 1234...@c.us`. Put that in `.env` as `ADMIN_ID`.
-5. **Restart again.** Press `Ctrl+C` and run `npm start`. Send `!help` in the group; the bot should reply. Try `!new` to post a puzzle right away.
+| Setting | Value |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Claude API key |
+| `SHEET_CSV_URL` | Published morning verses CSV |
+| `STORIES_CSV_URL`, `RIDDLES_CSV_URL` | Separate published CSV links. Leave either blank to disable that game. |
+| `TZ_NAME` | Church time zone, such as `America/New_York` (default) or `Africa/Accra` |
+| `GROUP_ID` | Leave blank for the first login. Set it in step 4. |
+| `ADMIN_ID` | Optional exact WhatsApp sender ID for the admin. Leave blank to disable admin commands. |
+| `AI_JUDGING` | Defaults to `on`. Set to `off` to disable the two free-text judges. |
 
-The login is saved in `.wwebjs_auth/`, so you only scan once. Keep that folder private.
+Claude can receive guesses for interpretation, player display names for cheers
+and sheet content for hints and emoji. Disabling the two judges leaves these
+other features enabled. API usage can incur charges.
 
-### 5. Keep it running
+### 4. Link WhatsApp and select the group
 
-Use [pm2](https://pm2.keymetrics.io) so the bot restarts if it crashes and starts again after a server reboot:
+1. Run `npm start`. On the bot's phone, open **Linked devices → Link a device**
+   and scan the terminal QR code. The session is saved in `.wwebjs_auth/`.
+2. Wait for `Bot is ready`. With `GROUP_ID` blank, send a message to the intended
+   group and identify its `Group ID` in the terminal.
+3. Stop the foreground process with `Ctrl+C`. Set `GROUP_ID` to the complete ID,
+   including `@g.us`. The bot does not print individual sender IDs.
+4. Run `npm start` again. Send `!help` from a different account in that group.
+   Once the bot replies, stop the foreground process before starting PM2.
+
+### 5. Keep one instance running
+
+Run these commands from the project directory. Starting two copies risks
+duplicate posts and conflicting score updates.
 
 ```bash
 npm install -g pm2
-pm2 start dist/bot.js --name scripture-bot --kill-timeout 8000 --time   # run from the project folder
+pm2 start dist/bot.js --name scripture-bot --kill-timeout 8000 --time
 pm2 save
-pm2 startup                                  # then run the command it prints
+pm2 startup
 ```
 
-`--kill-timeout 8000` gives the bot time to close Chrome when it restarts (pm2's default, 1.6 seconds, can leave Chrome running and break the next start). `--time` puts the time on every log line.
+Follow the startup command PM2 prints to enable restart after a reboot.
+The eight-second shutdown window gives Chrome time to close. Restart the bot
+between games after changing its runtime settings.
 
-Useful commands:
+## Monitoring
 
-```bash
-pm2 logs scripture-bot      # see what the bot is doing
-pm2 restart scripture-bot   # restart it
-```
+**Hosted dashboard.** Open [Better Stack](https://telemetry.betterstack.com/),
+choose the Scripture Challenge source in **Live tail** for recent events, or open
+**Dashboards** for activity, AI usage, latency and rejected AI approvals.
+The [monitoring guide](docs/runbooks/monitoring.md) includes chart queries,
+alerts and a verification checklist.
 
-The bot reads its code and `.env` only when it starts. After changing either, restart it.
+| Optional setting | Purpose |
+| --- | --- |
+| `BETTER_STACK_SOURCE_TOKEN` | Private token for the log source |
+| `BETTER_STACK_INGESTING_HOST` | Bare ingesting hostname, without `https://`. Forwarding requires both source settings. |
+| `HEALTHCHECK_MORNING_URL` | Private heartbeat URL for the scheduled 7 AM puzzle |
+| `HEALTHCHECK_REVIEW_URL` | Private heartbeat URL for the scheduled 2 PM review |
+
+Heartbeat monitoring works independently of log forwarding. Only successful
+scheduled sends trigger pings. Manual posts and skipped reviews send none.
+
+**Local logs.** Run `pm2 logs scripture-bot --lines 100` to see recent events
+and follow new ones. Press `Ctrl+C` to stop watching. Local summaries include a
+short sender hash and may include up to 120 characters of an AI-processed guess
+with digits and WhatsApp IDs masked. The hosted feed excludes both fields.
+Keep raw PM2 logs private.
+
+Count **`ai_request`** events for estimated spending. Adding `ai_function`
+usage would count the same tokens twice. Uploads can drop during outages or
+restarts, so check the provider's billing console for actual charges.
 
 ## Updating
 
-When the code changes, pull, rebuild and restart, all in one go:
+Merging to `main` runs checks. A production release requires a separate workflow
+run and approval. Pick a quiet time between scheduled posts because the bot
+cannot send a scheduled message while it restarts.
 
-```bash
-npm run deploy
-```
+1. Open [Actions → Tests and deploy](https://github.com/PaulAduGyamfi/scripture-challenge/actions/workflows/test.yml).
+2. Choose **Run workflow**, select `main` and start the run.
+3. After the checks pass, choose **Review deployments**, select `production`
+   and click **Approve and deploy**.
+4. Confirm the deployed commit in the job output. Look for `Bot is ready` in
+   PM2 and check `!today` from a player account.
 
-Skipping the restart is the most common mistake: the bot keeps running the old code until it restarts.
-
-### Automatic deploys (optional)
-
-If you run your own copy of this repo on GitHub, every push to `main` can deploy itself once the tests pass.
-
-1. **Make a deploy key on your own computer:**
-   ```bash
-   ssh-keygen -t ed25519 -f ~/.ssh/scripture_deploy -N "" -C "github-deploy"
-   ```
-2. **Allow it on the server, for deploying only.** Add one line to `~/.ssh/authorized_keys`, with your folder path and the contents of `scripture_deploy.pub`:
-   ```
-   restrict,command="cd /root/scripture-challenge && ./scripts/deploy.sh" ssh-ed25519 AAAA... github-deploy
-   ```
-   The `restrict,command=` part means this key can only run the deploy script, never open a shell.
-3. **Add three repository secrets** (Settings → Secrets and variables → Actions). With the [GitHub CLI](https://cli.github.com), run from the project folder:
-   ```bash
-   gh secret set DEPLOY_SSH_KEY < ~/.ssh/scripture_deploy
-   gh secret set DEPLOY_HOST --body "YOUR_SERVER_IP"
-   ssh-keyscan YOUR_SERVER_IP | gh secret set DEPLOY_KNOWN_HOSTS
-   ```
-4. **Deploy once by hand** on the server, with `git pull && npm run deploy`. After that, pushes deploy themselves. Watch them in the **Actions** tab.
-
-The deploy job runs only when the tests pass and the push is to `main`, and it logs in as `root`. If your server uses another user, change `root@` in `.github/workflows/test.yml`.
+The [deploy script](scripts/deploy.sh) pulls the latest code, installs packages,
+builds and restarts PM2. It reports missing settings without adding their values.
+For a self-managed server, `npm run deploy` runs the same script locally on
+that server. See the [deployment workflow](docs/development-workflow.md) and
+[production approval policy](docs/adr/0003-production-deploys-require-approval.md).
 
 ## Backups
 
-Every morning at 6:55 the bot copies its scores (`state.json`) into `backups/`, keeping 30 days. If `state.json` is ever damaged, the bot refuses to start instead of wiping scores. To restore, copy the newest backup over it:
+The bot saves scores and game progress in `state.json`. Each save writes a
+temporary file and renames it into place. At 6:55 AM the bot copies the current
+file to `backups/` and keeps the newest 30 dated copies.
 
-```bash
-cp backups/state-2026-03-04.json state.json
-pm2 restart scripture-bot
-```
+**Restoring a local copy replaces all progress since that backup.** Stop the
+bot first with `pm2 stop scripture-bot`. Preserve the current file separately,
+select a known-good dated backup and copy it to `state.json` in the project
+directory. Start the bot with `pm2 restart scripture-bot`. Verify `!today`,
+`!leaderboard` and a known player's `!me` before resuming play.
 
-These backups live on the same server. For extra safety, copy the `backups/` folder somewhere else now and then.
-
-## Making it your own
-
-| To change | Edit |
-|---|---|
-| Posting times | `SCHEDULE` in `src/schedule.ts` (cron format: `minute hour * * *`). The timers, `!schedule`, `!help` and every message follow it. |
-| Points, speed bonus, badges | `src/domain/scoring.ts` and `src/domain/streaks.ts` |
-| Messages and emoji | `src/core.ts`, `src/answers.ts` and `src/replies.ts` |
-| The winner's cheer | The `celebrate` prompt in `src/ai.ts`. Teach it your church's own sayings. |
-| Hint style | The `makeHint` prompt in `src/ai.ts` |
+Local copies share the server's failure risk. Follow the
+[encrypted off-site backup and recovery guide](docs/runbooks/restore-from-backup.md)
+to set up a separate copy or recover after server loss.
 
 ## Trying it without WhatsApp
 
-Play a whole game in your terminal. It needs `ANTHROPIC_API_KEY` and `SHEET_CSV_URL` in `.env`. It saves to the same `state.json` as the bot, so run it in a separate copy of the project, never in your live server's folder.
+Use a **separate checkout**. The simulator writes game state in its working
+directory and can call the real Claude API. Use test settings and leave
+production monitoring credentials out of this copy.
 
-```bash
-npm run sim
+After installing dependencies and setting `ANTHROPIC_API_KEY` and
+`SHEET_CSV_URL`, run `npm run sim`. Enter one line at a time.
+
+```text
+/new
+/today
+/wait 45
+Ama: John 3:16
+/board
+/me Ama
 ```
 
-```
-/new                  post a puzzle
-/review               post a Midday Review (needs enough old verses)
-Ama: John 3:16        answer as "Ama"
-/wait 45              pretend 45 minutes passed
-/hint  /reveal  /board  /week  /me ama  /streak ama  /today  /commands  /help
-```
+The puzzle is random. Substitute the actual answer to test a win. Try
+`/riddle` and `/emoji` with the optional sheets. The simulator skips WhatsApp
+and scheduled heartbeat delivery. Press `Ctrl+C` to exit.
 
 ## Development
 
+For an offline test checkout, skip the Chrome download during installation.
+Tests use fake AI, sheet and messaging services and need no API keys.
+
 ```bash
-npm test            # run the tests
-npm run typecheck   # check types
-npm run dev         # run the bot straight from the TypeScript source
+PUPPETEER_SKIP_DOWNLOAD=true npm ci
+npm run typecheck
+npm test
+npm run build
+npm run lint
+npm run lint:ci
+npm run format:check
 ```
 
-The tests fake the AI, the sheet and WhatsApp, so they run offline with no keys.
+Run `npm test -- test/i1.eval.test.ts` for the scoring safety evaluations.
+`npm run dev` starts the actual WhatsApp bot from TypeScript.
 
-| File | What's in it |
-|---|---|
-| `src/bot.ts` | WhatsApp connection, commands, schedule |
-| `src/core.ts` | The game: puzzles, answers, hints, the extra games |
-| `src/answers.ts` | Points and replies for correct answers |
-| `src/replies.ts` | `!today`, leaderboards, `!me`, `!schedule`, `!help` |
-| `src/domain/` | Pure rules: matching answers, points, streaks, badges, dates |
-| `src/ai.ts` | Claude calls: reading messy guesses, hints, cheers |
-| `src/sheet.ts` | Loading verses from the Google Sheet |
-| `src/state.ts` | Saving scores to `state.json`, backups |
-| `src/sim.ts` | The terminal version |
+| Area | Files |
+| --- | --- |
+| WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts) |
+| Game flow, scoring and replies | [core.ts](src/core.ts), [answers.ts](src/answers.ts), [replies.ts](src/replies.ts) |
+| Matching, points, streaks and badges | [Domain rules](src/domain/) |
+| Claude prompts and sheet data | [ai.ts](src/ai.ts), [sheet.ts](src/sheet.ts) |
+| Scores and backups | [state.ts](src/state.ts) |
+| Logs, forwarding and heartbeats | [logger.ts](src/logger.ts), [monitoring.ts](src/monitoring.ts), [healthcheck.ts](src/healthcheck.ts) |
+| Terminal simulator | [sim.ts](src/sim.ts) |
+
+See [architecture](docs/architecture.md), [code standards](docs/code-standards.md),
+[security](docs/security.md) and [contributor instructions](AGENTS.md).
 
 ## Troubleshooting
 
-| Problem | Likely cause |
-|---|---|
-| The bot doesn't reply to anything | It's not running (`pm2 list`), `GROUP_ID` is for a different group, or you're typing from the bot's own number |
-| Old behaviour after updating | The bot wasn't restarted. Run `pm2 restart scripture-bot`. |
-| `Disconnected from WhatsApp: LOGOUT` | WhatsApp logged the bot out. Stop it, delete `.wwebjs_auth/`, start it, and scan the QR again. |
-| `Missing ... in your .env file` | That setting is empty in `.env` |
-| A verse never comes up | Its sheet row has a mistake. `pm2 logs` shows `Sheet row N skipped: ...` |
-| `state.json looks damaged` | Restore from `backups/` (see Backups) |
+| Symptom | First checks |
+| --- | --- |
+| No reply to `!help` | Check `pm2 list`, the group ID and whether you're sending from the bot's own account. |
+| Chrome fails to start on Linux | Check missing system libraries. On supported systems, run `npx puppeteer browsers install chrome --install-deps`. |
+| WhatsApp logs out | Stop the managed instance before linking again. Check PM2 logs for a new QR code. |
+| A verse never appears | Check the published CSV headers and look for skipped rows in PM2 logs. |
+| An AI event reports `HTTP 401` | Verify the Claude key in the runtime environment and restart after correcting it. |
+| No hosted events | Check both source settings and look in Live tail after a regular guess. Commands such as `!today` bypass guess logging. |
+| Missed review heartbeat | Check whether an eligible review was posted before investigating delivery. |
+| A score file fails validation | Stop the bot, preserve the file and follow [Backups](#backups). |
+| Old behaviour after a merge | Check the approved deployment run and the deployed commit. |
 
 ## License
 
-[MIT](LICENSE). Free to use, change and share, including for your own church.
+[MIT](LICENSE). You may use, modify and share the bot for your church.
