@@ -57,9 +57,6 @@ These must never be broken. A PR that has to break one says so in its descriptio
 
 **Known violations, to be fixed** (remove each line when a PR fixes it):
 
-- I1: `judgeRiddleGuess` and `judgeStoryGuess` returning `correct` award points directly
-  (`src/core.ts`, the `verdict === "correct"` branches in `handleMessage`). Baseline audit R-01.
-  `AI_JUDGING=off` turns them off.
 - I4: both judges put sheet content (story, answers, emoji, riddle) in the system prompt (`src/ai.ts`, `judgeStoryGuess` and `judgeRiddleGuess`).
 - I4: no AI call delimits player text in the user turn (`aiReadGuess` sends the raw message, `celebrate` the raw name). Baseline audit R-02.
 

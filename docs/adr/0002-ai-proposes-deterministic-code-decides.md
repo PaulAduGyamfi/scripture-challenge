@@ -26,19 +26,14 @@ posts to the group unchecked**.
 
 These break the decision today. Remove each line when a PR fixes it.
 
-**Award points without a deterministic check:**
-
-1. `judgeRiddleGuess`: a `correct` verdict wins the Bible Riddle and closes it (`src/core.ts`, `handleMessage`). R-01.
-2. `judgeStoryGuess`: the same for Emoji Bible. R-01.
-
 **Posted to the group unchecked:**
 
 3. `makeHint`: the AI hint is posted as written. Nothing checks that it avoids the verse's words or the book. R-07.
 4. `celebrate`: the AI cheer, built from the player-chosen display name, is posted as written. R-02.
 5. `makeEmoji`: only ASCII letters and digits are rejected, so letters from other scripts would pass. R-19.
 
-The stopgap for 1 and 2 is `AI_JUDGING=off` in `.env`, which turns both judges off. Only the
-answers listed in the sheet then win.
+R-01 is resolved. Bible Riddle and Emoji Bible wins require a deterministic match against
+the sheet answers. The judges can still trigger a 🤔 reaction. `AI_JUDGING=off` disables them.
 
 ## Consequences
 
@@ -46,5 +41,5 @@ answers listed in the sheet then win.
   can merge. Reviewers check this against I1.
 - Some free-text answers that a person would accept ("the man who built the ark") can't win
   until a deterministic way to accept them exists, or a reviewed exception is recorded in a new ADR.
-- Removing exceptions 1–5 is migration work. TODO(owner): choose the phase or PR for each.
+- Removing exceptions 3–5 is migration work. TODO(owner): choose the phase or PR for each.
 - Changes to `src/ai.ts` or prompts also need eval runs once evals exist (AGENTS.md Testing 2).

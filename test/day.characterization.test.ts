@@ -195,7 +195,8 @@ describe("one game weekend, as it plays today", () => {
     await t.at(sat(18), "hint (6 PM, the book)", () => core.hint());
     await t.at(sat(18, 50), "reminder: emoji", () => core.reminder("emoji"));
     await t.at(sat(19), "newEmojiGame", () => core.newEmojiGame());
-    await t.says(sat(19, 10), AKUA, fakes.judgedCorrect); // the fake AI judge accepts this one
+    await t.says(sat(19, 10), AKUA, fakes.judgedCorrect); // AI approval alone cannot win
+    await t.says(sat(19, 10), AKUA, "Jonah");
     await t.at(sat(20), "closeEmojiGame", () => core.closeEmojiGame());
     await t.at(sat(21), "reveal", () => core.reveal());
     await allCommands(t, sat(21, 30), KOFI);

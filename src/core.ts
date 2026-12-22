@@ -137,20 +137,20 @@ export async function handleMessage(
       for (const g of [riddle, game]) {
         if (g?.closed && namesStory(text, g.answers)) return g.winner ? { kind: "react", emoji: "👏" } : null;
       }
-      // Not one of the listed answers: while a game is open, the AI judges it ("Jonah in the belly of
-      // the fish" counts; just describing the emoji doesn't). Reference guesses were for the other puzzles, so skip those.
+      // Only the namesStory checks above can award these wins. Judges can suggest a
+      // reaction, but an unverified "correct" gets no reply and leaves the game open.
       const judgeable = !guess && /[a-z]{3}/i.test(text);
       let judgedWrong = false;
       if (riddle && !riddle.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_riddle";
         const judgment = await judgeRiddleGuess(text, riddle);
-        if (judgment === "correct") return winRiddle(s, riddle, senderId, senderName, sentAt);
+        if (judgment === "correct") return null;
         if (judgment === "wrong") judgedWrong = true;
       }
       if (game && !game.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_emoji";
         const judgment = await judgeStoryGuess(text, game);
-        if (judgment === "correct") return winEmoji(s, game, senderId, senderName, sentAt);
+        if (judgment === "correct") return null;
         if (judgment === "wrong") judgedWrong = true;
       }
       if (judgedWrong) return { kind: "react", emoji: "🤔" };
