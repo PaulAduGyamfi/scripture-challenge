@@ -93,6 +93,7 @@ export async function handleMessage(
   const start = Date.now();
   let path: "ai_ref" | "ai_riddle" | "ai_emoji" | undefined;
   let verdict = "error";
+  let rejectedAiWin = false;
   try {
     const reply = await inOrder<Reply | null>(async () => {
       const s = state.load();
@@ -144,13 +145,19 @@ export async function handleMessage(
       if (riddle && !riddle.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_riddle";
         const judgment = await judgeRiddleGuess(text, riddle);
-        if (judgment === "correct") return null;
+        if (judgment === "correct") {
+          rejectedAiWin = true;
+          return null;
+        }
         if (judgment === "wrong") judgedWrong = true;
       }
       if (game && !game.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_emoji";
         const judgment = await judgeStoryGuess(text, game);
-        if (judgment === "correct") return null;
+        if (judgment === "correct") {
+          rejectedAiWin = true;
+          return null;
+        }
         if (judgment === "wrong") judgedWrong = true;
       }
       if (judgedWrong) return { kind: "react", emoji: "🤔" };
@@ -168,6 +175,7 @@ export async function handleMessage(
       path: path ?? (verdict === "ignored" ? "ignored" : "deterministic"),
       latencyMs: Date.now() - start,
       verdict,
+      ...(rejectedAiWin ? { rejectedAiWin } : {}),
       ...(path ? { snippet: snippet(text) } : {}),
     });
   }

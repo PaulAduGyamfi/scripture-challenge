@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
 import pino from "pino";
+import { monitor } from "./monitoring";
 
-export const logger = pino({ base: null, enabled: !process.env.VITEST });
+export const logger = pino({
+  base: null,
+  enabled: !process.env.VITEST,
+  hooks: {
+    logMethod(args, method) {
+      method.apply(this, args);
+      monitor(args[0]);
+    },
+  },
+});
 
 export function hashSender(senderId: string): string {
   return createHash("sha256").update(senderId).digest("hex").slice(0, 10);

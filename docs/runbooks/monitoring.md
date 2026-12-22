@@ -1,0 +1,170 @@
+# Scripture Challenge monitoring
+
+Use a private Better Stack dashboard for game activity, AI usage and errors. Use
+heartbeats to detect missed posts even if the bot is completely offline. Both
+features are optional and independent.
+
+## Connect a source
+
+1. In Better Stack Telemetry, create an HTTP/JSON source named **Scripture Challenge**.
+   Copy its source token and ingesting host. Keep the token out of chat, Git and screenshots.
+2. In the bot's runtime environment set `BETTER_STACK_SOURCE_TOKEN` and
+   `BETTER_STACK_INGESTING_HOST`. Use the exact bare hostname from the source, such as
+   `s123.eu-nbg-2.betterstackdata.com`. The sender accepts regional hosts in this format
+   and `in.logs.betterstack.com`. It rejects schemes, paths, ports and redirects.
+   Leave either field blank to disable sending. GitHub Actions does not copy these values
+   from the example file to the server.
+3. For testing, use a separate source and simulator copy with disposable game data.
+   Keep production credentials out of the simulator. For production, have the operator
+   restart the bot between games after configuring the runtime settings.
+4. Open **Live tail**, select the source and wait for a regular guess. Check for a
+   `message` event within a few seconds. A command like `!today` bypasses guess processing.
+   An AI call should also produce `ai_request` and `ai_function`. Bookmark the private
+   dashboard on your phone once configured.
+
+The bot sends selected event fields directly over HTTPS. Do **not** forward all PM2
+logs or install a file collector for them. Local logs can contain snippets and sender
+hashes. The hosted records exclude both, along with player names, IDs, prompts,
+raw errors and credentials. Timestamps and game activity can still be sensitive
+in a small group. Restrict workspace access and avoid public sharing links.
+
+## Build the dashboard
+
+Under **Sources → Scripture Challenge → Configure → Extract metrics**, create
+the following labels and metrics using the JSON field paths. Use the label names
+exactly as shown. Configure extraction before generating sample traffic.
+
+| Kind | Name | JSON field | Aggregation |
+| --- | --- | --- | --- |
+| Label | event | event | |
+| Label | verdict | verdict | |
+| Label | path | path | |
+| Label | outcome | outcome | |
+| Label | fn | fn | |
+| Label | rejected | rejectedAiWin | |
+| Label | slot | slot | |
+| Metric | latency_ms | latencyMs | Avg, Max |
+| Metric | cost_usd | estimatedCostUsd | Sum |
+| Metric | input_tokens | inputTokens | Sum |
+| Metric | output_tokens | outputTokens | Sum |
+
+In **Dashboards → Create dashboard**, name it **Scripture Challenge**. Select the
+source for each chart. Set the time zone to the bot's `TZ_NAME` (default
+`America/New_York`). Use these SQL queries in separate time series charts.
+
+### Game activity by result
+
+```sql
+SELECT {{time}} AS time, sum(logs_count) AS value, label('verdict') AS series
+FROM {{source}}
+WHERE time BETWEEN {{start_time}} AND {{end_time}}
+  AND label('event') = 'message'
+GROUP BY time, series
+```
+
+Each message handled by the game contributes once. Ignored messages include
+chatter. This chart cannot measure unique players or guess accuracy.
+
+### AI approvals that did not award points
+
+```sql
+SELECT {{time}} AS time, sum(logs_count) AS value, label('path') AS series
+FROM {{source}}
+WHERE time BETWEEN {{start_time}} AND {{end_time}}
+  AND label('event') = 'message' AND label('rejected') IN ('true', '1')
+GROUP BY time, series
+```
+
+These are unverified answers, not evidence of cheating. For all judge decisions,
+duplicate the activity chart, change the event to `ai_function`, group by
+`label('outcome')` and add `AND label('fn') IN ('judgeRiddleGuess', 'judgeStoryGuess')`.
+
+### AI requests and failures
+
+```sql
+SELECT {{time}} AS time, sum(logs_count) AS value, label('outcome') AS series
+FROM {{source}}
+WHERE time BETWEEN {{start_time}} AND {{end_time}}
+  AND label('event') = 'ai_request'
+GROUP BY time, series
+```
+
+For a dedicated alert chart add `AND label('outcome') = 'error'` before GROUP BY.
+Try a threshold above zero in a five-minute window and choose a notification recipient.
+For failed heartbeat HTTP calls use the same count query with event `healthcheck`
+and series `label('slot')`. Successful pings appear in the heartbeat monitor.
+
+### Processing time
+
+```sql
+SELECT {{time}} AS time, avgMerge(value_avg) AS value, label('event') AS series
+FROM {{source}}
+WHERE time BETWEEN {{start_time}} AND {{end_time}}
+  AND name = 'latency_ms' AND label('event') IN ('message', 'ai_request')
+GROUP BY time, series
+```
+
+Message latency includes queue time and any AI calls. Do not add the series.
+Duplicate with `maxMerge(value_max)` to show slow requests.
+
+### AI cost and token totals
+
+Use the chart builder with the **Sum** aggregation for `cost_usd`, filtered
+to `event = ai_request`. Use a single-value chart for the selected period.
+Save views for today and month to date. Duplicate for `input_tokens` and
+`output_tokens`. Never add function and request usage together.
+
+To check a total against raw events within log retention, use **Events → Create query**
+with the same source and date range. Sum the returned time buckets.
+
+```sql
+SELECT {{time}} AS time, sum(JSONExtractFloat(raw, 'estimatedCostUsd')) AS value
+FROM {{source}}
+WHERE time BETWEEN {{start_time}} AND {{end_time}}
+  AND JSONExtractString(raw, 'event') = 'ai_request'
+GROUP BY time
+```
+
+Use the provider's billing console for authoritative charges. Monitoring is best
+effort. The sender waits one second to batch events, allows one request and
+one waiting batch of up to 50 events each, and times out after three seconds.
+Overflow, restarts and failed sends can lose events. A failed send drops the
+waiting batch too. The next event starts a fresh batch. PM2 shows one generic
+warning per outage. For missing data check the source settings, quota and Live tail
+before debugging chart labels.
+
+## Alert on missed games
+
+Create two **Uptime → Heartbeats** monitors. Use the bot's schedule and time zone,
+verify the next expected run against the local game time, and allow a grace period
+of ten minutes. If the monitor uses UTC, adjust for daylight saving time.
+Set the notification recipient and put each private heartbeat URL in the
+matching runtime variable.
+
+| Monitor | Local cron schedule | Variable |
+| --- | --- | --- |
+| Morning puzzle | `0 7 * * *` | `HEALTHCHECK_MORNING_URL` |
+| Midday Review | `0 14 * * *` | `HEALTHCHECK_REVIEW_URL` |
+
+Monitoring starts after the first ping. Only successful scheduled sends ping.
+Manual commands do not. A review skipped because there are too few eligible
+verses also produces no ping. Check the group before treating a missed ping
+as a failed post. Avoid blindly reposting a puzzle.
+
+## Verify and disable
+
+- Run `npm test -- test/monitoring.test.ts test/core-observability.test.ts test/healthcheck.test.ts` offline.
+- On a test source confirm that a deterministic guess and an AI guess both omit
+  `snippet`, `hashedSenderId` and player details in Live tail.
+- Check that one successful AI request contributes its cost exactly once.
+- Use a disposable heartbeat monitor to test notification delivery.
+- To disable, pause the affected alerts, unset the corresponding runtime variables
+  and restart between games. Revoke unused tokens in Better Stack. Local PM2
+  logging continues independently.
+
+## Better Stack references
+
+- [HTTP ingestion](https://betterstack.com/docs/logs/ingesting-data/http/logs/)
+- [Extract metrics](https://betterstack.com/docs/logs/dashboards/logs-to-metrics/)
+- [Dashboard SQL](https://betterstack.com/docs/logs/dashboards/sql-queries/) and [Events SQL](https://betterstack.com/docs/logs/using-logtail/explore-logs/)
+- [Chart alerts](https://betterstack.com/docs/logs/dashboards/alerts/) and [heartbeats](https://betterstack.com/docs/uptime/cron-and-heartbeat-monitor/)
