@@ -55,6 +55,7 @@ const ReviewSchema = z.object({
 const EmojiGameSchema = z.object({
   story: z.string(),
   answers: z.array(z.string()),
+  evidence: z.array(z.string()).default([]),
   reference: z.string().optional(),
   emoji: z.string(),
   postedAt: z.number(),
@@ -66,6 +67,7 @@ const EmojiGameSchema = z.object({
 const RiddleGameSchema = z.object({
   riddle: z.string(),
   answers: z.array(z.string()),
+  evidence: z.array(z.string()).default([]),
   reference: z.string().optional(),
   postedAt: z.number(),
   winner: WinnerSchema.omit({ type: true }).nullable(),

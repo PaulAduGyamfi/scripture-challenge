@@ -60,8 +60,9 @@ the most recent 14 puzzles, today's reference and verses removed from the sheet.
 - **Late solves** — The next three different morning solvers earn 1 point each.
   Later correct solves still count toward streaks.
 - **Bible Riddle and Emoji Bible** — The first correct answer earns 3 and 2 points,
-  respectively. Only a match against an accepted sheet answer can win. An AI
-  judgment alone cannot award points or close either game.
+  respectively. Direct matches win immediately. For descriptions, the bot checks
+  the proposed identity and the original guess against [approved sheet evidence](docs/runbooks/monitoring.md#descriptive-answers).
+  An AI judgment alone cannot award points or close either game.
 - **Streaks and badges** — Solve the morning puzzle on consecutive days to build
   a streak. Check `!me` for badges. Weeks start on Monday and seasons follow the calendar year.
 

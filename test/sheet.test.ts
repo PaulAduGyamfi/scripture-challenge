@@ -154,3 +154,21 @@ describe("loadRiddles", () => {
     expect(await loadRiddles()).toHaveLength(2);
   });
 });
+
+it("reads optional semicolon-separated evidence from either game", async () => {
+  vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/r");
+  vi.stubEnv("STORIES_CSV_URL", "https://example.test/s");
+  const sheet = await freshSheet();
+  for (const [column, load] of [
+    ["Riddle", sheet.loadRiddles],
+    ["Story", sheet.loadStories],
+  ] as const) {
+    vi.stubGlobal(
+      "fetch",
+      respond(column + ",Answers,Evidence\nFlood,Noah, built the ark ; gathered animals ;;")
+    );
+    expect(await load()).toMatchObject([
+      { answers: ["Noah"], evidence: ["built the ark", "gathered animals"] },
+    ]);
+  }
+});

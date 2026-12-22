@@ -72,8 +72,12 @@ export const aiMock = {
   makeHint: vi.fn(async () => "behest; lifelong"),
   celebrate: vi.fn(async (name: string) => `Haaaa! ${name} is sozzled!`),
   makeEmoji: vi.fn(async () => "🐋🙏🌊"),
-  judgeStoryGuess: vi.fn(async () => "not_a_guess"),
-  judgeRiddleGuess: vi.fn(async () => "not_a_guess"),
+  judgeStoryGuess: vi.fn(
+    async (): Promise<import("../../src/domain/evidence").Interpretation | "not_a_guess"> => "not_a_guess"
+  ),
+  judgeRiddleGuess: vi.fn(
+    async (): Promise<import("../../src/domain/evidence").Interpretation | "not_a_guess"> => "not_a_guess"
+  ),
 };
 
 export const MIN = 60_000;

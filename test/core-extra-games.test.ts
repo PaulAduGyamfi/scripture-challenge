@@ -213,7 +213,7 @@ describe("Emoji Bible", () => {
 
   it("keeps Emoji Bible open when only the AI accepts a paraphrase", async () => {
     await postGame();
-    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce("correct");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Jonah" });
     const reply = await core.handleMessage(
       AMA,
       "Ama",
@@ -233,7 +233,7 @@ describe("Emoji Bible", () => {
 
   it("reacts 🤔 when the AI says it's a guess at a different story, and ignores chatter", async () => {
     await postGame();
-    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce("wrong");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
     expect(await core.handleMessage(KOFI, "Kofi", "noah and the flood", SEVEN_PM + MIN)).toEqual({
       kind: "react",
       emoji: "🤔",
@@ -331,12 +331,12 @@ describe("Bible Riddle", () => {
 
   it("reacts to wrong guesses but keeps the riddle open after AI-only approval", async () => {
     await postRiddle();
-    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce("wrong");
+    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
     expect(await core.handleMessage(KOFI, "Kofi", "moses", TEN_AM + MIN)).toEqual({
       kind: "react",
       emoji: "🤔",
     });
-    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce("correct");
+    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Noah" });
     expect(await core.handleMessage(AMA, "Ama", "the man who built the ark", TEN_AM + 2 * MIN)).toBeNull();
     expect(state.load().scores[AMA]).toBeUndefined();
     expect(state.load().riddle?.closed).toBe(false);

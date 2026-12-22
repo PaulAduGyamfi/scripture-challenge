@@ -22,12 +22,13 @@ it.each([
   if (route === "ai_emoji") {
     fakes.stories = [fakes.jonah];
     await core.newEmojiGame();
-    aiMock.judgeStoryGuess.mockResolvedValueOnce("wrong");
+    aiMock.judgeStoryGuess.mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
   }
   if (route === "ai_riddle" || route === "disabled") {
     fakes.riddles = [fakes.noah];
     await core.newRiddle();
-    if (route === "ai_riddle") aiMock.judgeRiddleGuess.mockResolvedValueOnce("wrong");
+    if (route === "ai_riddle")
+      aiMock.judgeRiddleGuess.mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
   }
   const info = vi.spyOn(logger, "info").mockImplementation(() => {});
   await core.handleMessage(AMA, "Ama", text);
@@ -64,11 +65,11 @@ it.each(["riddle", "emoji"])("flags an unverified %s win separately from chatter
   if (game === "riddle") {
     fakes.riddles = [fakes.noah];
     await core.newRiddle();
-    aiMock.judgeRiddleGuess.mockResolvedValueOnce("correct");
+    aiMock.judgeRiddleGuess.mockResolvedValueOnce({ intent: "answer", candidate: "Noah" });
   } else {
     fakes.stories = [fakes.jonah];
     await core.newEmojiGame();
-    aiMock.judgeStoryGuess.mockResolvedValueOnce("correct");
+    aiMock.judgeStoryGuess.mockResolvedValueOnce({ intent: "answer", candidate: "Jonah" });
   }
   const info = vi.spyOn(logger, "info").mockImplementation(() => {});
   await core.handleMessage(AMA, "Ama", "the traveler");

@@ -57,8 +57,7 @@ These must never be broken. A PR that has to break one says so in its descriptio
 
 **Known violations, to be fixed** (remove each line when a PR fixes it):
 
-- I4: both judges put sheet content (story, answers, emoji, riddle) in the system prompt (`src/ai.ts`, `judgeStoryGuess` and `judgeRiddleGuess`).
-- I4: no AI call delimits player text in the user turn (`aiReadGuess` sends the raw message, `celebrate` the raw name). Baseline audit R-02.
+- I4: remaining undelimited player text in the user turn (`aiReadGuess` sends the raw message, `celebrate` the raw name). Baseline audit R-02.
 
 ## 5. Working rules
 

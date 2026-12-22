@@ -24,7 +24,14 @@ function fixture(): State {
   };
   const win = { id, name: "Ama", points: 5, minutes: 1 };
   const winner = { ...win, type: "both" as const };
-  const game = { postedAt: 11, winner: win, closed: true, reference: "John 3", answers: ["one", "two"] };
+  const game = {
+    evidence: ["approved description"],
+    postedAt: 11,
+    winner: win,
+    closed: true,
+    reference: "John 3",
+    answers: ["one", "two"],
+  };
   return {
     ...load(),
     today: verse,

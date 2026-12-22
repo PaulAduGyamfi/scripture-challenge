@@ -13,6 +13,8 @@ import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } f
 import { loadScriptures, loadStories, loadRiddles } from "./sheet";
 import * as state from "./state";
 import type { Scripture } from "./types";
+import { verifyInterpretation } from "./domain/evidence";
+import { answersRiddle } from "./domain/riddle-matching";
 import { dayKey } from "./domain/calendar";
 import { oldVerses, REVIEW_MIN_POOL } from "./domain/review";
 import { EMOJI_POINTS, REVIEW_POINTS, RIDDLE_POINTS } from "./domain/scoring";
@@ -94,6 +96,7 @@ export async function handleMessage(
   let path: "ai_ref" | "ai_riddle" | "ai_emoji" | undefined;
   let verdict = "error";
   let rejectedAiWin = false;
+  let verification: ReturnType<typeof verifyInterpretation> | undefined;
   try {
     const reply = await inOrder<Reply | null>(async () => {
       const s = state.load();
@@ -131,21 +134,24 @@ export async function handleMessage(
 
       // Bible Riddle and Emoji Bible answers are names, so they're checked last: open games first,
       // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
-      if (riddle && !riddle.closed && namesStory(text, riddle.answers))
+      if (riddle && !riddle.closed && answersRiddle(text, riddle.answers))
         return winRiddle(s, riddle, senderId, senderName, sentAt);
       if (game && !game.closed && namesStory(text, game.answers))
         return winEmoji(s, game, senderId, senderName, sentAt);
       for (const g of [riddle, game]) {
-        if (g?.closed && namesStory(text, g.answers)) return g.winner ? { kind: "react", emoji: "👏" } : null;
+        if (g?.closed && ("riddle" in g ? answersRiddle(text, g.answers) : namesStory(text, g.answers)))
+          return g.winner ? { kind: "react", emoji: "👏" } : null;
       }
-      // Only the namesStory checks above can award these wins. Judges can suggest a
-      // reaction, but an unverified "correct" gets no reply and leaves the game open.
+      // A proposed identity also needs independent evidence from the original message.
       const judgeable = !guess && /[a-z]{3}/i.test(text);
       let judgedWrong = false;
       if (riddle && !riddle.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_riddle";
-        const judgment = await judgeRiddleGuess(text, riddle);
-        if (judgment === "correct") {
+        const result = await judgeRiddleGuess(text, riddle);
+        const judgment = verifyInterpretation(text, riddle, result);
+        verification = judgment;
+        if (judgment === "verified") return winRiddle(s, riddle, senderId, senderName, sentAt);
+        if (judgment === "unverified") {
           rejectedAiWin = true;
           return null;
         }
@@ -153,8 +159,11 @@ export async function handleMessage(
       }
       if (game && !game.closed && judgeable) {
         if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_emoji";
-        const judgment = await judgeStoryGuess(text, game);
-        if (judgment === "correct") {
+        const result = await judgeStoryGuess(text, game);
+        const judgment = verifyInterpretation(text, game, result);
+        verification = judgment;
+        if (judgment === "verified") return winEmoji(s, game, senderId, senderName, sentAt);
+        if (judgment === "unverified") {
           rejectedAiWin = true;
           return null;
         }
@@ -175,6 +184,7 @@ export async function handleMessage(
       path: path ?? (verdict === "ignored" ? "ignored" : "deterministic"),
       latencyMs: Date.now() - start,
       verdict,
+      ...(verification ? { verification } : {}),
       ...(rejectedAiWin ? { rejectedAiWin } : {}),
       ...(path ? { snippet: snippet(text) } : {}),
     });
@@ -266,7 +276,13 @@ export async function newRiddle(): Promise<string | null> {
     const startOver = fresh.length === 0; // every riddle used: start over
     const chosen = pick(startOver ? riddles : fresh);
     if (!chosen) return null;
-    s.riddle = { ...chosen, postedAt: Date.now(), winner: null, closed: false };
+    s.riddle = {
+      ...chosen,
+      evidence: chosen.evidence ?? [],
+      postedAt: Date.now(),
+      winner: null,
+      closed: false,
+    };
     s.riddlesUsed = [...(startOver ? [] : s.riddlesUsed), chosen.riddle];
     state.save(s);
     return (
@@ -305,7 +321,14 @@ export async function newEmojiGame(): Promise<string | null> {
 
   return inOrder(async () => {
     const s = state.load();
-    s.emojiGame = { ...chosen, emoji, postedAt: Date.now(), winner: null, closed: false };
+    s.emojiGame = {
+      ...chosen,
+      evidence: chosen.evidence ?? [],
+      emoji,
+      postedAt: Date.now(),
+      winner: null,
+      closed: false,
+    };
     s.storiesUsed = [...(startOver ? [] : s.storiesUsed), chosen.story];
     state.save(s);
     return (
