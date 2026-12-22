@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { writeSnapshot } from "./db";
+import { logger, errorKind } from "./logger";
 import { BOOKS } from "./types";
 
 // The exact shape of state.json. If the file doesn't match, the bot refuses to start
@@ -70,7 +72,7 @@ const RiddleGameSchema = z.object({
   closed: z.boolean(),
 });
 
-const StateSchema = z.object({
+export const StateSchema = z.object({
   today: TodaySchema.nullable(),
   winner: WinnerSchema.nullable(),
   hintsGiven: z.number(),
@@ -141,6 +143,15 @@ export function save(s: State): void {
   const tmp = `${FILE}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
   fs.renameSync(tmp, FILE);
+  try {
+    writeSnapshot(() => s);
+  } catch (error) {
+    try {
+      logger.error({ event: "sqlite_mirror_failed", error: errorKind(error) }, "SQLite mirror failed");
+    } catch {
+      // A logging failure must not invalidate a completed JSON save.
+    }
+  }
 }
 // Copies state.json to backups/state-2026-03-04.json, keeping the newest 30 days
 export function backup(now = new Date()): string | null {
