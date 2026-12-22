@@ -58,3 +58,25 @@ it("reports the last AI path once when both judges run", async () => {
   expect(info).toHaveBeenCalledOnce();
   expect(info.mock.calls[0]?.[0]).toMatchObject({ path: "ai_emoji", snippet: "the whale +# (###) ###-####" });
 });
+
+it.each(["riddle", "emoji"])("flags an unverified %s win separately from chatter", async game => {
+  vi.stubEnv("AI_JUDGING", "on");
+  if (game === "riddle") {
+    fakes.riddles = [fakes.noah];
+    await core.newRiddle();
+    aiMock.judgeRiddleGuess.mockResolvedValueOnce("correct");
+  } else {
+    fakes.stories = [fakes.jonah];
+    await core.newEmojiGame();
+    aiMock.judgeStoryGuess.mockResolvedValueOnce("correct");
+  }
+  const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+  await core.handleMessage(AMA, "Ama", "the traveler");
+  await core.handleMessage(AMA, "Ama", "hello everyone");
+  expect(info.mock.calls[0]?.[0]).toMatchObject({
+    path: "ai_" + game,
+    verdict: "ignored",
+    rejectedAiWin: true,
+  });
+  expect(info.mock.calls[1]?.[0]).not.toHaveProperty("rejectedAiWin");
+});
