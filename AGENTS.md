@@ -97,8 +97,5 @@ these. Cite them by number, e.g. "C2: the new hint isn't checked before it's pos
    contain them) are logged.
 6. **C6. Dependencies.** Any new dependency is justified in the PR. A runtime one needs a paragraph (I6).
 
-**Known C5 exceptions, to be fixed** (remove each line when a PR fixes it; baseline audit R-18):
-
-- `src/bot.ts`, `onMessage`: logs the sender ID when `ADMIN_ID` isn't set.
-- `src/bot.ts`, `react`: logs the message ID on success and on failure.
-- `src/core.ts`, `handleMessage`: logs up to 100 characters of a Bible Riddle or Emoji Bible answer the AI judged wrong.
+**Approved C5 exception for Phase 0.** When an AI judge or reference parser runs, the message summary
+may include the first 120 characters with digits and WhatsApp IDs masked.

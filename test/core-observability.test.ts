@@ -1,0 +1,60 @@
+import { it, expect, vi, afterEach } from "vitest";
+import { freshGameEachTest, AMA, fakes, aiMock } from "./helpers/core-setup";
+import { hashSender, logger } from "../src/logger";
+import * as core from "../src/core";
+vi.mock("../src/sheet", () => import("./helpers/core-setup").then(f => f.sheetMock));
+vi.mock("../src/ai", () => import("./helpers/core-setup").then(f => f.aiMock));
+freshGameEachTest();
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+it.each([
+  ["ignored", "hello", "ignored"],
+  ["deterministic", "John 3:16", "win"],
+  ["ai_ref", "chapter three verse sixteen", "ignored"],
+  ["ai_emoji", "the whale", "wrong"],
+  ["ai_riddle", "the boat builder", "wrong"],
+  ["disabled", "the boat builder", "ignored"],
+])("logs one summary for %s", async (route, text, verdict) => {
+  vi.stubEnv("AI_JUDGING", route === "disabled" ? "off" : "on");
+  if (route === "ai_emoji") {
+    fakes.stories = [fakes.jonah];
+    await core.newEmojiGame();
+    aiMock.judgeStoryGuess.mockResolvedValueOnce("wrong");
+  }
+  if (route === "ai_riddle" || route === "disabled") {
+    fakes.riddles = [fakes.noah];
+    await core.newRiddle();
+    if (route === "ai_riddle") aiMock.judgeRiddleGuess.mockResolvedValueOnce("wrong");
+  }
+  const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+  await core.handleMessage(AMA, "Ama", text);
+  expect(info).toHaveBeenCalledOnce();
+  const event = info.mock.calls[0]?.[0];
+  expect(event).toMatchObject({
+    event: "message",
+    hashedSenderId: hashSender(AMA),
+    path: route === "disabled" ? "ignored" : route,
+    verdict,
+    latencyMs: expect.any(Number),
+  });
+  if (route.startsWith("ai_")) expect(event).toHaveProperty("snippet", text);
+  else expect(event).not.toHaveProperty("snippet");
+  expect(JSON.stringify(event)).not.toContain(AMA);
+});
+
+it("reports the last AI path once when both judges run", async () => {
+  vi.stubEnv("AI_JUDGING", "on");
+  fakes.riddles = [fakes.noah];
+  fakes.stories = [fakes.jonah];
+  await core.newRiddle();
+  await core.newEmojiGame();
+  const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+  await core.handleMessage(AMA, "Ama", "the whale +1 (555) 123-4567");
+  expect(aiMock.judgeRiddleGuess).toHaveBeenCalledOnce();
+  expect(aiMock.judgeStoryGuess).toHaveBeenCalledOnce();
+  expect(info).toHaveBeenCalledOnce();
+  expect(info.mock.calls[0]?.[0]).toMatchObject({ path: "ai_emoji", snippet: "the whale +# (###) ###-####" });
+});
