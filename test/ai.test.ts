@@ -1,3 +1,4 @@
+import { logger } from "../src/logger";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Fake the Anthropic SDK so tests never call the real API (or need a key)
@@ -190,5 +191,51 @@ describe("AI_JUDGING switch", () => {
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1]?.[0].messages[0].content).toBe(PLAYER_TEXT);
     expect(console.info).not.toHaveBeenCalled();
+  });
+});
+
+describe("AI telemetry", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+  it("reports usage at both levels without logging the input or output", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    create.mockResolvedValueOnce({
+      content: [{ type: "text", text: "private" }],
+      usage: { input_tokens: 100, output_tokens: 20 },
+    });
+    await celebrate("secret", "John 3:16");
+    const usage = {
+      model: "claude-haiku-4-5-20251001",
+      latencyMs: expect.any(Number),
+      inputTokens: 100,
+      outputTokens: 20,
+      estimatedCostUsd: 0.0002,
+      outcome: "success",
+    };
+    expect(info.mock.calls).toEqual([
+      [{ ...usage, event: "ai_request", fn: "askClaude" }],
+      [{ ...usage, event: "ai_function", fn: "celebrate" }],
+    ]);
+  });
+  it("keeps API error details private", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    create.mockRejectedValueOnce(new Error("private"));
+    expect(await aiReadGuess("private")).toBeNull();
+    expect(info).toHaveBeenCalledTimes(2);
+    for (const [event] of info.mock.calls) expect(event).toMatchObject({ outcome: "error", error: "Error" });
+    expect(JSON.stringify(info.mock.calls)).not.toContain("private");
+  });
+  it("reports disabled judging without request usage", async () => {
+    vi.stubEnv("AI_JUDGING", "off");
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    await judgeStoryGuess("private", { story: "Jonah", answers: ["jonah"] });
+    expect(info).toHaveBeenCalledOnce();
+    expect(info.mock.calls[0]?.[0]).toMatchObject({
+      fn: "judgeStoryGuess",
+      outcome: "disabled",
+      estimatedCostUsd: 0,
+    });
   });
 });

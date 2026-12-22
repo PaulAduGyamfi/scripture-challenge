@@ -1,3 +1,5 @@
+import { pingHealthcheck } from "./healthcheck";
+import { errorKind } from "./logger";
 import { Client, LocalAuth, type Message } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import cron from "node-cron";
@@ -19,7 +21,7 @@ try {
 process.env.TZ = TZ;
 
 // Log unexpected errors instead of dying silently; pm2 keeps the logs
-process.on("unhandledRejection", err => console.error("Unhandled error:", err));
+process.on("unhandledRejection", err => console.error("Unhandled error:", errorKind(err)));
 
 const client = new Client({
   authStrategy: new LocalAuth(), // remembers the login
@@ -53,16 +55,17 @@ async function replyLikeAPerson(msg: Message, out: string | core.Post): Promise<
       return;
     } catch (err) {
       // the quote is nice to have; the reply is not
-      console.error(`Couldn't quote ${quoted}, sending without it:`, err);
+      console.error(`Couldn't quote message, sending without it:`, errorKind(err));
     }
   }
   await client.sendMessage(msg.from, text, { mentions });
 }
 
-async function post(out: Outgoing): Promise<void> {
+async function post(out: Outgoing, heartbeat?: "morning" | "review"): Promise<void> {
   if (!out || !GROUP_ID) return;
   const { text, mentions } = asPost(out);
   await client.sendMessage(GROUP_ID, text, { mentions });
+  if (heartbeat) void pingHealthcheck(heartbeat);
 }
 
 const withIntro = (intro: string, p: core.Post): core.Post => ({ ...p, text: intro + p.text });
@@ -84,14 +87,14 @@ function messageId(msg: Message): string | undefined {
 async function react(msg: Message, emoji: string): Promise<void> {
   const id = messageId(msg);
   if (!id) {
-    console.error(`Couldn't react ${emoji}: no message ID in`, JSON.stringify(msg.id));
+    console.error(`Couldn't react ${emoji}: no message ID`);
     return;
   }
   try {
     await client.sendReaction(id, emoji);
-    console.log(`Reacted ${emoji} to ${id}`);
+    console.log(`Reacted ${emoji}`);
   } catch (err) {
-    console.error(`Couldn't react ${emoji}:`, err); // nice to have only, but say why
+    console.error(`Couldn't react ${emoji}:`, errorKind(err)); // nice to have only, but say why
   }
 }
 
@@ -110,7 +113,7 @@ client.on("ready", () => {
 const BROWSER_GONE = /detached Frame|Target closed|Session closed|Execution context was destroyed/i;
 function restartIfBrowserGone(err: unknown): void {
   if (err instanceof Error && BROWSER_GONE.test(err.message)) {
-    console.error("WhatsApp Web is gone, restarting:", err.message);
+    console.error("WhatsApp Web is gone, restarting:", errorKind(err));
     void quit(1);
   }
 }
@@ -140,7 +143,10 @@ async function quit(code: number): Promise<void> {
   if (quitting) return;
   quitting = true;
   const giveUp = wait(5_000).then(() => console.error("Chrome didn't close in time"));
-  await Promise.race([client.destroy().catch(err => console.error("Couldn't close Chrome:", err)), giveUp]);
+  await Promise.race([
+    client.destroy().catch(err => console.error("Couldn't close Chrome:", errorKind(err))),
+    giveUp,
+  ]);
   process.exit(code);
 }
 
@@ -168,7 +174,6 @@ async function onMessage(msg: Message): Promise<void> {
   const senderId = msg.author ?? msg.from;
   const body = msg.body.trim();
   if (!body) return;
-  if (!ADMIN_ID) console.log(`Message from ${senderId}  <- if that's you, put it in .env as ADMIN_ID`);
 
   // Anyone can use these
   const command = body.toLowerCase();
@@ -227,13 +232,13 @@ function postHeldReplies(): void {
   post({
     text: replies.map(r => r.text).join("\n\n"),
     mentions: [...new Set(replies.flatMap(r => r.mentions))],
-  }).catch(err => console.error("Couldn't post held replies:", err));
+  }).catch(err => console.error("Couldn't post held replies:", errorKind(err)));
 }
 
 // One bad message must never take the bot down
 client.on("message", msg => {
   onMessage(msg).catch(err => {
-    console.error("Error handling message:", err);
+    console.error("Error handling message:", errorKind(err));
     restartIfBrowserGone(err);
   });
 });
@@ -243,7 +248,7 @@ const at = (time: string, job: () => Promise<void>) =>
     time,
     () => {
       job().catch(err => {
-        console.error(`Job ${time} failed:`, err);
+        console.error(`Job ${time} failed:`, errorKind(err));
         restartIfBrowserGone(err);
       });
     },
@@ -258,11 +263,11 @@ at(S.emojiSoon, async () => post(core.reminder("emoji")));
 at(S.backup, async () => {
   core.backupState();
 });
-at(S.puzzle, async () => post(await core.newPuzzle()));
+at(S.puzzle, async () => post(await core.newPuzzle(), "morning"));
 at(S.riddle, async () => post(await core.newRiddle())); // Bible Riddle
 at(S.closeRiddle, async () => post(await core.closeRiddle()));
 at(S.hint, async () => post(await core.hint())); // AI hint
-at(S.review, async () => post(await core.newReview())); // Midday Review
+at(S.review, async () => post(await core.newReview(), "review")); // Midday Review
 at(S.closeReview, async () => post(await core.closeReview()));
 at(S.bookHint, async () => post(await core.hint())); // the book
 at(S.emoji, async () => post(await core.newEmojiGame())); // Emoji Bible
@@ -280,6 +285,6 @@ at(S.seasonFinale, async () =>
 );
 
 client.initialize().catch(err => {
-  console.error("Couldn't start WhatsApp:", err);
+  console.error("Couldn't start WhatsApp:", errorKind(err));
   void quit(1);
 });

@@ -1,3 +1,4 @@
+import { hashSender, logger, snippet } from "./logger";
 import {
   parseReference,
   mightBeReference,
@@ -83,81 +84,93 @@ function pickPuzzle(all: Scripture[]): string {
 }
 
 // sentAt = when the person sent the message, in milliseconds
-export function handleMessage(
+export async function handleMessage(
   senderId: string,
   senderName: string,
   text: string,
   sentAt = Date.now()
 ): Promise<Reply | null> {
-  return inOrder(async () => {
-    const s = state.load();
-    const today = s.today && !s.revealed ? s.today : null; // after the reveal, nothing left to win
-    const review = s.review && !s.review.closed ? s.review : null;
-    const game = s.emojiGame && dayKey(s.emojiGame.postedAt) === dayKey(sentAt) ? s.emojiGame : null;
-    const riddle = s.riddle && dayKey(s.riddle.postedAt) === dayKey(sentAt) ? s.riddle : null;
-    if (!today && !review && !game && !riddle) return null;
+  const start = Date.now();
+  let path: "ai_ref" | "ai_riddle" | "ai_emoji" | undefined;
+  let verdict = "error";
+  try {
+    const reply = await inOrder<Reply | null>(async () => {
+      const s = state.load();
+      const today = s.today && !s.revealed ? s.today : null; // after the reveal, nothing left to win
+      const review = s.review && !s.review.closed ? s.review : null;
+      const game = s.emojiGame && dayKey(s.emojiGame.postedAt) === dayKey(sentAt) ? s.emojiGame : null;
+      const riddle = s.riddle && dayKey(s.riddle.postedAt) === dayKey(sentAt) ? s.riddle : null;
+      if (!today && !review && !game && !riddle) return null;
 
-    // The AI only looks at messages that might be a reference, so "see you at 5pm" costs nothing
-    const guess =
-      !today && !review
-        ? null
-        : (parseReference(text) ?? (mightBeReference(text) ? await aiReadGuess(text) : null));
-    const matches = (v: Scripture) => ({ ref: isCorrect(guess, v), words: matchesDecode(text, v.clue) });
-
-    // The morning puzzle comes first; the review only gets answers that are clearly for it
-    const forToday = today ? matches(today) : { ref: false, words: false };
-    if (today && (forToday.ref || forToday.words)) {
-      if (s.winner) return lateAnswer(s, senderId, senderName, sentAt);
-      return winToday(s, today, forToday, senderId, senderName, sentAt);
-    }
-    // Knows the verse but hasn't decoded it all: +1 once, and the puzzle stays open for the full answer
-    if (today && !s.winner && (startsVerse(text, today.clue) || quotesVerse(text, today.text))) {
-      return onTrackAnswer(s, senderId, senderName, sentAt);
-    }
-    // Today's review, even once it's closed, so a late right answer gets 👏, not 🤔
-    const lastReview = s.review && dayKey(s.review.verse.postedAt) === dayKey(sentAt) ? s.review : null;
-    const forReview = lastReview ? matches(lastReview.verse) : { ref: false, words: false };
-    if (lastReview && (forReview.ref || forReview.words)) {
-      if (!lastReview.closed) return winReview(s, lastReview, forReview, senderId, senderName, sentAt);
-      return lastReview.winner ? { kind: "react", emoji: "👏" } : null; // after the reveal: nothing
-    }
-
-    // Bible Riddle and Emoji Bible answers are names, so they're checked last: open games first,
-    // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
-    if (riddle && !riddle.closed && namesStory(text, riddle.answers))
-      return winRiddle(s, riddle, senderId, senderName, sentAt);
-    if (game && !game.closed && namesStory(text, game.answers))
-      return winEmoji(s, game, senderId, senderName, sentAt);
-    for (const g of [riddle, game]) {
-      if (g?.closed && namesStory(text, g.answers)) return g.winner ? { kind: "react", emoji: "👏" } : null;
-    }
-    // Not one of the listed answers: while a game is open, the AI judges it ("Jonah in the belly of
-    // the fish" counts; just describing the emoji doesn't). Reference guesses were for the other puzzles, so skip those.
-    const judgeable = !guess && /[a-z]{3}/i.test(text);
-    let judgedWrong = false;
-    if (riddle && !riddle.closed && judgeable) {
-      const verdict = await judgeRiddleGuess(text, riddle);
-      if (verdict === "correct") return winRiddle(s, riddle, senderId, senderName, sentAt);
-      if (verdict === "wrong") {
-        console.log(
-          `Bible Riddle answer judged wrong for "${riddle.answers[0] ?? ""}": ${text.slice(0, 100)}`
-        );
-        judgedWrong = true;
+      // The AI only looks at messages that might be a reference, so "see you at 5pm" costs nothing
+      let guess = !today && !review ? null : parseReference(text);
+      if ((today || review) && !guess && mightBeReference(text)) {
+        path = "ai_ref";
+        guess = await aiReadGuess(text);
       }
-    }
-    if (game && !game.closed && judgeable) {
-      const verdict = await judgeStoryGuess(text, game);
-      if (verdict === "correct") return winEmoji(s, game, senderId, senderName, sentAt);
-      if (verdict === "wrong") {
-        console.log(`Emoji Bible guess judged wrong for "${game.story}": ${text.slice(0, 100)}`);
-        judgedWrong = true;
-      }
-    }
-    if (judgedWrong) return { kind: "react", emoji: "🤔" };
+      const matches = (v: Scripture) => ({ ref: isCorrect(guess, v), words: matchesDecode(text, v.clue) });
 
-    const somethingOpen = (today && !s.winner) || review;
-    return guess && somethingOpen ? { kind: "react", emoji: "🤔" } : null; // no spam, just a reaction
-  });
+      // The morning puzzle comes first; the review only gets answers that are clearly for it
+      const forToday = today ? matches(today) : { ref: false, words: false };
+      if (today && (forToday.ref || forToday.words)) {
+        if (s.winner) return lateAnswer(s, senderId, senderName, sentAt);
+        return winToday(s, today, forToday, senderId, senderName, sentAt);
+      }
+      // Knows the verse but hasn't decoded it all: +1 once, and the puzzle stays open for the full answer
+      if (today && !s.winner && (startsVerse(text, today.clue) || quotesVerse(text, today.text))) {
+        return onTrackAnswer(s, senderId, senderName, sentAt);
+      }
+      // Today's review, even once it's closed, so a late right answer gets 👏, not 🤔
+      const lastReview = s.review && dayKey(s.review.verse.postedAt) === dayKey(sentAt) ? s.review : null;
+      const forReview = lastReview ? matches(lastReview.verse) : { ref: false, words: false };
+      if (lastReview && (forReview.ref || forReview.words)) {
+        if (!lastReview.closed) return winReview(s, lastReview, forReview, senderId, senderName, sentAt);
+        return lastReview.winner ? { kind: "react", emoji: "👏" } : null; // after the reveal: nothing
+      }
+
+      // Bible Riddle and Emoji Bible answers are names, so they're checked last: open games first,
+      // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
+      if (riddle && !riddle.closed && namesStory(text, riddle.answers))
+        return winRiddle(s, riddle, senderId, senderName, sentAt);
+      if (game && !game.closed && namesStory(text, game.answers))
+        return winEmoji(s, game, senderId, senderName, sentAt);
+      for (const g of [riddle, game]) {
+        if (g?.closed && namesStory(text, g.answers)) return g.winner ? { kind: "react", emoji: "👏" } : null;
+      }
+      // Only the namesStory checks above can award these wins. Judges can suggest a
+      // reaction, but an unverified "correct" gets no reply and leaves the game open.
+      const judgeable = !guess && /[a-z]{3}/i.test(text);
+      let judgedWrong = false;
+      if (riddle && !riddle.closed && judgeable) {
+        if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_riddle";
+        const judgment = await judgeRiddleGuess(text, riddle);
+        if (judgment === "correct") return null;
+        if (judgment === "wrong") judgedWrong = true;
+      }
+      if (game && !game.closed && judgeable) {
+        if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_emoji";
+        const judgment = await judgeStoryGuess(text, game);
+        if (judgment === "correct") return null;
+        if (judgment === "wrong") judgedWrong = true;
+      }
+      if (judgedWrong) return { kind: "react", emoji: "🤔" };
+
+      const somethingOpen = (today && !s.winner) || review;
+      return guess && somethingOpen ? { kind: "react", emoji: "🤔" } : null; // no spam, just a reaction
+    });
+    verdict =
+      reply?.kind === "react" ? (reply.emoji === "🤔" ? "wrong" : "late") : (reply?.kind ?? "ignored");
+    return reply;
+  } finally {
+    logger.info({
+      event: "message",
+      hashedSenderId: hashSender(senderId),
+      path: path ?? (verdict === "ignored" ? "ignored" : "deterministic"),
+      latencyMs: Date.now() - start,
+      verdict,
+      ...(path ? { snippet: snippet(text) } : {}),
+    });
+  }
 }
 
 // The scheduled hints skip a solved puzzle; the admin's !grouphint passes evenIfSolved to give one anyway

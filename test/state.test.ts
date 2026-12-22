@@ -1,13 +1,28 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as state from "../src/state";
 
 // state.ts reads state.json from the current folder, so each test gets an empty folder
 const home = process.cwd();
 beforeEach(() => process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), "state-test-"))));
 afterEach(() => process.chdir(home));
+
+const player = {
+  name: "Ama",
+  points: 11,
+  wins: 1,
+  fastestMin: 2,
+  season: 2026,
+  week: "2026-03-02",
+  weekPoints: 11,
+  streak: 2,
+  bestStreak: 4,
+  lastSolvedDay: "2026-03-04",
+  emojiWins: 0,
+  riddleWins: 0,
+};
 
 describe("state", () => {
   it("starts empty when there is no state.json", () => {
@@ -34,20 +49,7 @@ describe("state", () => {
   it("saves and loads back the same data, without leaving a temp file", () => {
     const s = state.load();
     s.used.push("John 3:16");
-    s.scores["111@c.us"] = {
-      name: "Ama",
-      points: 11,
-      wins: 1,
-      fastestMin: 2,
-      season: 2026,
-      week: "2026-03-02",
-      weekPoints: 11,
-      streak: 2,
-      bestStreak: 4,
-      lastSolvedDay: "2026-03-04",
-      emojiWins: 0,
-      riddleWins: 0,
-    };
+    s.scores["111@c.us"] = { ...player };
     state.save(s);
     expect(state.load()).toEqual(s);
     expect(fs.existsSync("state.json.tmp")).toBe(false);
@@ -124,4 +126,29 @@ describe("backup", () => {
     expect(files).toHaveLength(30);
     expect(files[0]).toBe("state-2026-01-06.json");
   });
+});
+
+it.each(["write", "rename"])("preserves the previous save when %s fails", stage => {
+  const previous = state.load();
+  previous.scores["111@c.us"] = { ...player };
+  state.save(previous);
+  const write = fs.writeFileSync;
+  const failure =
+    stage === "write"
+      ? vi.spyOn(fs, "writeFileSync").mockImplementationOnce(file => {
+          write(file, "{");
+          throw new Error("interrupted");
+        })
+      : vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+          throw new Error("interrupted");
+        });
+  try {
+    expect(() => state.save({ ...previous, scores: {} })).toThrow("interrupted");
+    expect(state.load()).toEqual(previous);
+    expect(fs.existsSync("state.json.tmp")).toBe(true);
+  } finally {
+    failure.mockRestore();
+  }
+  state.save(previous);
+  expect(fs.existsSync("state.json.tmp")).toBe(false);
 });
