@@ -135,7 +135,7 @@ before debugging chart labels.
 
 ## Alert on missed games
 
-Create two **Uptime → Heartbeats** monitors. Use the bot's schedule and time zone,
+Create four **Uptime → Heartbeats** monitors. Use the bot's schedule and time zone,
 verify the next expected run against the local game time, and allow a grace period
 of ten minutes. If the monitor uses UTC, adjust for daylight saving time.
 Set the notification recipient and put each private heartbeat URL in the
@@ -144,7 +144,9 @@ matching runtime variable.
 | Monitor | Local cron schedule | Variable |
 | --- | --- | --- |
 | Morning puzzle | `0 7 * * *` | `HEALTHCHECK_MORNING_URL` |
+| Bible Riddle | `0 10 * * *` | `HEALTHCHECK_RIDDLE_URL` |
 | Midday Review | `0 14 * * *` | `HEALTHCHECK_REVIEW_URL` |
+| Emoji Bible | `0 19 * * *` | `HEALTHCHECK_EMOJI_URL` |
 
 Monitoring starts after the first ping. Only successful scheduled sends ping.
 Manual commands do not. A review skipped because there are too few eligible

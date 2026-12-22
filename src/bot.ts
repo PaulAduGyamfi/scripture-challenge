@@ -61,7 +61,7 @@ async function replyLikeAPerson(msg: Message, out: string | core.Post): Promise<
   await client.sendMessage(msg.from, text, { mentions });
 }
 
-async function post(out: Outgoing, heartbeat?: "morning" | "review"): Promise<void> {
+async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" | "emoji"): Promise<void> {
   if (!out || !GROUP_ID) return;
   const { text, mentions } = asPost(out);
   await client.sendMessage(GROUP_ID, text, { mentions });
@@ -264,13 +264,13 @@ at(S.backup, async () => {
   core.backupState();
 });
 at(S.puzzle, async () => post(await core.newPuzzle(), "morning"));
-at(S.riddle, async () => post(await core.newRiddle())); // Bible Riddle
+at(S.riddle, async () => post(await core.newRiddle(), "riddle")); // Bible Riddle
 at(S.closeRiddle, async () => post(await core.closeRiddle()));
 at(S.hint, async () => post(await core.hint())); // AI hint
 at(S.review, async () => post(await core.newReview(), "review")); // Midday Review
 at(S.closeReview, async () => post(await core.closeReview()));
 at(S.bookHint, async () => post(await core.hint())); // the book
-at(S.emoji, async () => post(await core.newEmojiGame())); // Emoji Bible
+at(S.emoji, async () => post(await core.newEmojiGame(), "emoji")); // Emoji Bible
 at(S.closeEmoji, async () => post(await core.closeEmojiGame()));
 at(S.reveal, async () => post(await core.reveal()));
 at(S.weeklyWrap, async () =>
