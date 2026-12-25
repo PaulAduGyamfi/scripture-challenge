@@ -313,6 +313,15 @@ npm run format:check
 Run `npm test -- test/i1.eval.test.ts` for the scoring safety evaluations.
 `npm run dev` starts the actual WhatsApp bot from TypeScript.
 
+**Drafting eval cases.** On the server, `npm run eval:extract -- --backups backups`
+turns the last 5 days of AI-checked messages in the PM2 logs into
+`evals/candidates.jsonl`. Fill in each `expected` by hand. `--backups` adds the
+puzzle each player was answering, `--days 3` changes the period, `--ignored 50`
+caps the sample of ordinary chat, and log files can be listed at the end. The logs
+mask digits, so restore them in rows marked `digits_masked`. Contact details are
+removed, but names typed in a message are not: keep the file private and check
+it before sharing. Git ignores it.
+
 | Area | Files |
 | --- | --- |
 | WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts) |
