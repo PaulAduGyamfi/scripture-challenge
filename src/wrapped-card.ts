@@ -1,20 +1,46 @@
-import type { Chat, Client } from "whatsapp-web.js";
+import type { Client } from "whatsapp-web.js";
 import type { Card } from "./wrapped";
 
-type Source = { getChat(): Promise<Pick<Chat, "name" | "isGroup">> };
+// whatsapp-web.js exposes groupMetadata at runtime, but omits it from the Chat typings.
+type Titles = { name?: unknown; formattedTitle?: unknown; groupMetadata?: { subject?: unknown } };
+type Source = { from?: string; getChat(): Promise<Titles & { isGroup: boolean }> };
+type GroupOptions = { page?: Client["pupPage"]; fallback?: string };
 type Theme = "thermal" | "trails" | "prism";
 
 const escapeText = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-// Look up only the chat that issued this request. Never persist its subject or substitute an ID.
-async function groupName(source: Source) {
-  try {
-    const chat = await source.getChat();
-    const name = chat.isGroup ? chat.name.replace(/\s+/gu, " ").trim() : "";
-    return /@(g\.us|c\.us|lid)$/i.test(name) ? "" : name;
-  } catch {
-    return "";
+function cleanTitle(value: unknown) {
+  if (typeof value !== "string") return "";
+  const name = value.replace(/\s+/gu, " ").trim();
+  return /@(g\.us|c\.us|lid)\b/i.test(name) ? "" : name;
+}
+
+// Chat.name is derived from formattedTitle, which can be empty even when the subject exists.
+async function groupName(source: Source, { page, fallback }: GroupOptions) {
+  if (source.from && !source.from.endsWith("@g.us")) return "";
+  const chat = await source.getChat().catch(() => undefined);
+  if (chat?.isGroup) {
+    const name = cleanTitle(chat.name) || cleanTitle(chat.groupMetadata?.subject);
+    if (name) return name;
   }
+
+  // A full chat lookup can fail while loading participants. Read only title fields from the same group.
+  if (page && source.from) {
+    try {
+      const titles = await page.evaluate(async id => {
+        const { WWebJS } = window as Window & {
+          WWebJS?: { getChat(id: string, options: { getAsModel: false }): Promise<Titles | undefined> };
+        };
+        const raw = await WWebJS?.getChat(id, { getAsModel: false });
+        return [raw?.groupMetadata?.subject, raw?.formattedTitle, raw?.name];
+      }, source.from);
+      const name = titles.map(cleanTitle).find(Boolean);
+      if (name) return name;
+    } catch {
+      // The optional display name still works while WhatsApp Web is unavailable.
+    }
+  }
+  return cleanTitle(fallback);
 }
 
 export function cardHtml(c: Card, group = "") {
@@ -243,9 +269,10 @@ export async function renderCard(
   browser: NonNullable<Client["pupBrowser"]>,
   card: Card,
   source: Source,
-  current = false
+  current = false,
+  options: GroupOptions = {}
 ) {
-  const group = await groupName(source);
+  const group = await groupName(source, options);
   const page = await browser.newPage();
   try {
     await page.setViewport({ width: 1080, height: 1920 });

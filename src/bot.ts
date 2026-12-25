@@ -201,7 +201,10 @@ async function onMessage(msg: Message): Promise<void> {
     let png: string;
     try {
       if (!client.pupBrowser) throw new Error("Browser unavailable");
-      png = await core.renderCard(client.pupBrowser, recap.card, msg, arg === "card now");
+      png = await core.renderCard(client.pupBrowser, recap.card, msg, arg === "card now", {
+        page: client.pupPage,
+        fallback: optionalEnv("GROUP_NAME"),
+      });
     } catch {
       return replyLikeAPerson(msg, "Card unavailable. Here’s your recap.\n" + recap.text);
     }

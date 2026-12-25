@@ -83,3 +83,54 @@ it("closes the page when artwork fails to render", async () => {
   expect(page.close).toHaveBeenCalledOnce();
   expect(page.screenshot).not.toHaveBeenCalled();
 });
+
+it.each([undefined, "   ", "123@g.us"])("uses the group subject when the display title is %s", async name => {
+  const { browser, page } = fixture();
+  const source = {
+    getChat: async () => ({
+      isGroup: true,
+      name,
+      groupMetadata: { subject: "  Faith &   Hope\n<Family>  " },
+    }),
+  };
+  await renderCard(browser, card, source, false, { fallback: "Old name" });
+  const html = page.setContent.mock.calls[0]![0];
+  expect(html).toContain("Faith &amp; Hope &lt;Family&gt;");
+  expect(html).not.toMatch(/123@g.us|Old name/);
+});
+
+it("uses the current name before the subject or fallback", async () => {
+  const { browser, page } = fixture();
+  const source = {
+    getChat: async () => ({ isGroup: true, name: "Current name", groupMetadata: { subject: "Stale name" } }),
+  };
+  await renderCard(browser, card, source, false, { fallback: "Old name" });
+  expect(page.setContent.mock.calls[0]![0]).toContain("Current name");
+});
+
+it("reads just the requesting group's title fields if WhatsApp cannot serialize the chat", async () => {
+  const { browser, page, source } = fixture();
+  source.getChat.mockRejectedValue(new Error("unavailable"));
+  const getChat = vi.fn().mockResolvedValue({ groupMetadata: { subject: "Our Fellowship" } });
+  const evaluate = vi.fn((fn: (id: string) => Promise<unknown>, id: string) => fn(id));
+  vi.stubGlobal("window", { WWebJS: { getChat } });
+  try {
+    await renderCard(browser, card, { ...source, from: "123@g.us" }, false, {
+      page: { evaluate } as unknown as import("whatsapp-web.js").Client["pupPage"],
+      fallback: "Old name",
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+  expect(getChat).toHaveBeenCalledExactlyOnceWith("123@g.us", { getAsModel: false });
+  expect(page.setContent.mock.calls[0]![0]).toContain("Our Fellowship");
+});
+
+it("escapes the configured fallback after a failed lookup and never substitutes a WhatsApp ID", async () => {
+  const { browser, page, source } = fixture();
+  source.getChat.mockRejectedValue(new Error("unavailable"));
+  await renderCard(browser, card, source, false, { fallback: "Hope <Group>" });
+  await renderCard(browser, card, source, false, { fallback: "123@lid" });
+  expect(page.setContent.mock.calls[0]![0]).toContain("Hope &lt;Group&gt;");
+  expect(page.setContent.mock.calls[1]![0]).not.toContain("123@lid");
+});

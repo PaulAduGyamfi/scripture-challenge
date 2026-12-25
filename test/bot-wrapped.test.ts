@@ -11,7 +11,8 @@ const wa = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/config", () => ({
-  optionalEnv: (key: string) => (key === "GROUP_ID" ? wa.groupId : undefined),
+  optionalEnv: (key: string) =>
+    key === "GROUP_ID" ? wa.groupId : key === "GROUP_NAME" ? "Our Fellowship" : undefined,
 }));
 vi.mock("../src/state", () => ({ load: vi.fn() }));
 vi.mock("../src/logger", () => ({ errorKind: () => "Error" }));
@@ -30,6 +31,7 @@ vi.mock("whatsapp-web.js", () => ({
     }
     sendMessage = wa.sendMessage;
     pupBrowser = {};
+    pupPage = { evaluate: vi.fn() };
     async initialize() {}
   },
   MessageMedia: class {
@@ -93,6 +95,13 @@ it.each(["!wrapped card", "!wrapped card now", "!wrapped card 2026"])(
   "posts %s as one group image",
   async command => {
     await request(command);
+    expect(wa.render).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ from: group }),
+      command === "!wrapped card now",
+      { page: expect.anything(), fallback: "Our Fellowship" }
+    );
     expect(wa.sendMessage).toHaveBeenCalledExactlyOnceWith(
       group,
       expect.objectContaining({ mimetype: "image/png" }),
