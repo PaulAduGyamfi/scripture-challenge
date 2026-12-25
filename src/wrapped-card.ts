@@ -1,5 +1,5 @@
 import type { Chat, Client } from "whatsapp-web.js";
-import type { Card, Recap } from "./wrapped";
+import type { Card } from "./wrapped";
 
 type Source = { getChat(): Promise<Pick<Chat, "name" | "isGroup">> };
 type Theme = "thermal" | "trails" | "prism";
@@ -259,26 +259,4 @@ export async function renderCard(
   } finally {
     await page.close();
   }
-}
-
-// Never fall back to the group, including when WhatsApp cannot deliver a DM.
-export async function deliverPrivate(
-  author: string | undefined,
-  recap: Recap,
-  image: boolean,
-  sendText: (to: string, text: string) => Promise<unknown>,
-  sendCard: (to: string, c: Card) => Promise<unknown>
-) {
-  if (!author || !/^\d+@(c\.us|lid)$/.test(author)) return false;
-  if (image && recap.card) {
-    try {
-      await sendCard(author, recap.card);
-      return true;
-    } catch {
-      await sendText(author, "Card unavailable. Here’s your recap.\n" + recap.text);
-      return true;
-    }
-  }
-  await sendText(author, recap.text);
-  return true;
 }

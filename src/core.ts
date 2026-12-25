@@ -378,7 +378,7 @@ export function closeReview(): Promise<string | null> {
   });
 }
 
-export { renderCard, deliverPrivate } from "./wrapped-card";
+export { renderCard } from "./wrapped-card";
 export { personalRecap, groupRecap } from "./wrapped";
 
 // Reserve before sending so a repeated cron callback cannot spam the group.

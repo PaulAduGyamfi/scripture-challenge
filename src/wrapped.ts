@@ -74,7 +74,7 @@ export function groupWrapped(s: State, month: string): string | null {
     improved &&
       gain(improved) > 0 &&
       `🌱 Most improved · ${safeName(improved.name)} (+${gain(improved)} pts)`,
-    "Send *!wrapped* here for a private recap or *!wrapped card* for your Status.",
+    "Use *!wrapped* for your recap or *!wrapped card* for an image. Both appear in this group.",
     month.endsWith("-12") && `Get your season recap with *!wrapped ${month.slice(0, 4)}*.`,
   ]
     .filter(Boolean)

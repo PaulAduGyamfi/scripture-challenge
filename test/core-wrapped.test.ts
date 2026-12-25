@@ -45,6 +45,8 @@ it("counts zero-point late solves once and reserves one announcement", async () 
   const both = await Promise.all([core.monthlyAnnouncement(), core.monthlyAnnouncement()]);
   expect(both.filter(Boolean)).toEqual([core.groupRecap()]);
   expect(both[0]).toContain("5 combined solve days");
+  expect(both[0]).toContain("Both appear in this group");
+  expect(core.commands()).toContain("posts your recap in this group");
   expect(await core.monthlyAnnouncement()).toBeNull();
 });
 

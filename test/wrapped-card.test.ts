@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import { cardHtml, deliverPrivate, renderCard } from "../src/wrapped-card";
+import { cardHtml, renderCard } from "../src/wrapped-card";
 const card = {
   name: "<img src=x>",
   title: "The Scribe",
@@ -82,13 +82,4 @@ it("closes the page when artwork fails to render", async () => {
   await expect(renderCard(browser, card, source)).rejects.toThrow("drawing failed");
   expect(page.close).toHaveBeenCalledOnce();
   expect(page.screenshot).not.toHaveBeenCalled();
-});
-
-it("only delivers to the requesting individual, including on image failure", async () => {
-  const text = vi.fn(),
-    image = vi.fn().mockRejectedValue(new Error());
-  for (const id of [undefined, "123@g.us", "123@lid"])
-    await deliverPrivate(id, { card, text: "private" }, true, text, image);
-  expect(image).toHaveBeenCalledExactlyOnceWith("123@lid", card);
-  expect(text).toHaveBeenCalledExactlyOnceWith("123@lid", expect.stringContaining("private"));
 });
