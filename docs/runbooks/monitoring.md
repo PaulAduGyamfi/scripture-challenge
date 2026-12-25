@@ -154,6 +154,33 @@ Manual commands do not. A review skipped because there are too few eligible
 verses also produces no ping. Check the group before treating a missed ping
 as a failed post. Avoid blindly reposting a puzzle.
 
+## Litestream backup
+
+`scripts/check-litestream.sh` restores the Litestream copy to a private temporary folder, compares it
+with the live database and pings Healthchecks.io. It alerts if the backup is damaged, missing, behind
+the live scores or not running. If the server or cron stops, the missing ping alerts you instead.
+
+1. In Healthchecks.io, create a check with a **period of 1 hour** and a **grace time of 15 minutes**.
+   Enable its notifications.
+2. On the server, add its ping URL to `/etc/litestream.env` (not the bot's `.env`). No restart is needed:
+
+   ```
+   HEALTHCHECK_LITESTREAM_URL=https://hc-ping.com/your-check-id
+   ```
+3. Run it once by hand. It should print `BACKUP_OK`, and the check should turn green:
+
+   ```bash
+   cd /root/scripture-challenge && ./scripts/check-litestream.sh
+   ```
+4. Add it with `crontab -e`, as root:
+
+   ```cron
+   17 * * * * cd /root/scripture-challenge && ./scripts/check-litestream.sh >> /var/log/litestream-check.log 2>&1
+   ```
+
+After an alert, run `tail /var/log/litestream-check.log` and `journalctl -u litestream -n 20`.
+To turn it off, remove the cron line and pause the check.
+
 ## Verify and disable
 
 - Run `npm test -- test/monitoring.test.ts test/core-observability.test.ts test/healthcheck.test.ts` offline.
