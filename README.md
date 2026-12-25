@@ -214,6 +214,7 @@ alerts and a verification checklist.
 | `HEALTHCHECK_RIDDLE_URL` | Private ping URL for the scheduled 10 AM Bible Riddle |
 | `HEALTHCHECK_REVIEW_URL` | Private ping URL for the scheduled 2 PM review |
 | `HEALTHCHECK_EMOJI_URL` | Private ping URL for the scheduled 7 PM Emoji Bible |
+| `HEALTHCHECK_LITESTREAM_URL` | Private ping URL for the hourly backup check. Goes in `/etc/litestream.env`, not `.env`. See the [setup steps](docs/runbooks/monitoring.md#litestream-backup). |
 
 **Missed posts.** [Healthchecks.io](https://healthchecks.io/docs/) monitors the four
 scheduled games independently of Better Stack log forwarding. Only successful
