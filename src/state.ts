@@ -74,6 +74,38 @@ const RiddleGameSchema = z.object({
   closed: z.boolean(),
 });
 
+const WrappedSchema = z.object({
+  since: z.string(),
+  announced: z.string().optional(),
+  archive: z
+    .array(
+      PlayerSchema.pick({
+        name: true,
+        points: true,
+        wins: true,
+        season: true,
+        fastestMin: true,
+        emojiWins: true,
+        riddleWins: true,
+      }).extend({ id: z.string() })
+    )
+    .default([]),
+  events: z
+    .array(
+      z.object({
+        day: z.string(),
+        game: z.enum(["daily", "review", "emoji", "riddle", "partial", "late"]),
+        id: z.string().optional(), // absent for puzzle openings
+        points: z.number().optional(),
+        seconds: z.number().optional(),
+        ref: z.string().optional(),
+        book: z.string().optional(),
+        decoded: z.boolean().optional(),
+      })
+    )
+    .default([]),
+});
+
 export const StateSchema = z.object({
   today: TodaySchema.nullable(),
   winner: WinnerSchema.nullable(),
@@ -91,6 +123,7 @@ export const StateSchema = z.object({
   riddle: RiddleGameSchema.nullable().default(null),
   riddlesUsed: z.array(z.string()).default([]), // riddles so far; reset when all used
   scores: z.record(z.string(), PlayerSchema),
+  wrapped: WrappedSchema.optional(), // legacy games start tracking at the first new event
 });
 
 export type State = z.infer<typeof StateSchema>;

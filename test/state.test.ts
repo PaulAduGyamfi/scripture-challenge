@@ -167,3 +167,10 @@ it("loads both games from before evidence was supported", () => {
   expect(legacy.riddle?.evidence).toEqual([]);
   expect(legacy.emojiGame?.evidence).toEqual([]);
 });
+
+it("loads a game saved before Wrapped without adding fictional history", () => {
+  const s = state.load();
+  delete s.wrapped;
+  seedState(s);
+  expect(state.load().wrapped).toBeUndefined();
+});

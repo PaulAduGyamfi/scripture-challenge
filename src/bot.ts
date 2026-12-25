@@ -1,6 +1,6 @@
 import { pingHealthcheck } from "./healthcheck";
 import { errorKind } from "./logger";
-import { Client, LocalAuth, type Message } from "whatsapp-web.js";
+import { Client, MessageMedia, LocalAuth, type Message } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import cron from "node-cron";
 import * as core from "./core";
@@ -182,6 +182,27 @@ async function onMessage(msg: Message): Promise<void> {
   const command = body.toLowerCase();
   if (command === "!leaderboard") return replyLikeAPerson(msg, core.leaderboard("season", senderId));
   if (command === "!week") return replyLikeAPerson(msg, core.leaderboard("week", senderId));
+  if (/^!wrapped(?:\s|$)/.test(command)) {
+    const arg = command.slice(8).trim();
+    if (arg === "group")
+      return replyLikeAPerson(msg, core.groupRecap() ?? "No group results recorded for last month.");
+    if (!/^(?:card(?: (?:now|\d{4}))?|now|\d{4})?$/.test(arg)) return replyLikeAPerson(msg, core.commands());
+    if (!msg.author) return;
+    const recap = core.personalRecap(msg.author, arg.replace(/^card ?/, ""));
+    const sent = await core.deliverPrivate(
+      msg.author,
+      recap,
+      arg.startsWith("card"),
+      (to, text) => client.sendMessage(to, text),
+      async (to, card) => {
+        if (!client.pupBrowser) throw new Error("Browser unavailable");
+        const png = await core.renderCard(client.pupBrowser, card, msg, arg === "card now");
+        await client.sendMessage(to, new MessageMedia("image/png", png, "Bible-Wrapped.png"));
+      }
+    );
+    if (sent) await react(msg, "📖");
+    return;
+  }
   if (command === "!me") return replyLikeAPerson(msg, core.myStats(senderId));
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
   if (command === "!schedule") return replyLikeAPerson(msg, core.schedule());
@@ -280,6 +301,7 @@ at(S.weeklyWrap, async () =>
   // after Emoji Bible closes
   post(withIntro("*That's a wrap on the week!* Final standings:\n\n", core.leaderboard("week")))
 );
+at(S.monthlyWrapped, async () => post(await core.monthlyAnnouncement()));
 at(S.seasonFinale, async () =>
   // Dec 31 season finale
   post(
