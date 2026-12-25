@@ -1,5 +1,5 @@
 // Player records: creating them, season and week resets, rankings, streak and badge news
-import { weekKey } from "./domain/calendar";
+import { dayKey, weekKey } from "./domain/calendar";
 import { badgesOf } from "./domain/streaks";
 import type { State, Player } from "./state";
 
@@ -9,6 +9,10 @@ export function newsLines(p: Player, before: string[]): string {
   if (p.streak >= 2) lines.push(`🔥 *${p.streak}-day streak!*`);
   for (const b of badgesOf(p)) if (!before.includes(b)) lines.push(`🎖️ New badge: *${b}*`);
   return lines.length ? "\n\n" + lines.join("\n") : "";
+}
+
+export function tracking(s: State, now: number) {
+  return (s.wrapped ??= { since: dayKey(now), events: [], archive: [] });
 }
 
 // A player's record, reset automatically at each new season (year) and week.
@@ -29,8 +33,20 @@ export function getPlayer(s: State, id: string, name: string, now: number): Play
     emojiWins: 0,
     riddleWins: 0,
   };
-  if (p.season !== season)
+  if (p.season !== season) {
+    const { name: oldName, points, wins, season: year, fastestMin, emojiWins, riddleWins } = p;
+    tracking(s, now).archive.push({
+      id,
+      name: oldName,
+      points,
+      wins,
+      season: year,
+      fastestMin,
+      emojiWins,
+      riddleWins,
+    });
     Object.assign(p, { season, points: 0, wins: 0, fastestMin: null, emojiWins: 0, riddleWins: 0 });
+  }
   if (p.week !== week) Object.assign(p, { week, weekPoints: 0 });
   p.name = name;
   s.scores[id] = p;

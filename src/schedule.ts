@@ -18,6 +18,7 @@ export const SCHEDULE = {
   closeEmoji: "0 20 * * *",
   reveal: "0 21 * * *",
   weeklyWrap: "5 20 * * 0",
+  monthlyWrapped: "30 20 1 * *",
   seasonFinale: "0 20 31 12 *",
 } as const;
 

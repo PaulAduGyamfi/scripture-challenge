@@ -167,6 +167,7 @@ _Try tomorrow's!_ 🙏
 🌙 *9 PM*: The answer, if nobody got it
 
 📅 *Sundays 8:05 PM*: Weekly standings
+📖 *1st of each month, 8:30 PM*: Bible Wrapped
 🏆 *Dec 31, 8 PM*: Season finale
 
 === 21:30 !leaderboard (asked by Kofi)
@@ -208,6 +209,7 @@ _Keep eating the Word!_ 📖
 - *!leaderboard*: season standings
 - *!week*: this week's standings
 - *!me*: your points, streak and badges
+- *!wrapped*: private recap (previous month). Add now, card, card now, or a year. *!wrapped group* posts here
 - *!streak*: your current streak
 - *!commands*: just this list
 - *!help*: rules, points and commands
@@ -234,4 +236,4 @@ _Keep eating the Word!_ 📖
 
 🔥 Solve days in a row to build a streak and earn badges.
 
-📋 !today · !schedule · !leaderboard · !week · !me · !streak · !commands
+📋 !today · !schedule · !leaderboard · !week · !me · !wrapped · !streak · !commands
