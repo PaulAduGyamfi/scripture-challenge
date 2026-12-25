@@ -42,7 +42,7 @@ beforeAll(async () => {
     default: { schedule: (time: string, job: () => void) => jobs.set(time, job) },
   }));
   vi.doMock("../src/config", () => ({
-    optionalEnv: (key: string) => (key === "GROUP_ID" ? "group" : undefined),
+    optionalEnv: (key: string) => (key === "GROUP_ID" ? "123@g.us" : undefined),
   }));
   vi.doMock("../src/core", async () => ({
     ...(await import("../src/schedule")),
