@@ -209,7 +209,7 @@ _Keep eating the Word!_ 📖
 - *!leaderboard*: season standings
 - *!week*: this week's standings
 - *!me*: your points, streak and badges
-- *!wrapped*: private recap (previous month). Add now, card, card now, or a year. *!wrapped group* posts here
+- *!wrapped*: posts your recap in this group. Add now, card, card now, or a year. *!wrapped group* shows group highlights
 - *!streak*: your current streak
 - *!commands*: just this list
 - *!help*: rules, points and commands

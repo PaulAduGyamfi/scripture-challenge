@@ -1,6 +1,6 @@
 import { pingHealthcheck } from "./healthcheck";
 import { errorKind } from "./logger";
-import { Client, MessageMedia, LocalAuth, type Message } from "whatsapp-web.js";
+import { Client, MessageMedia, LocalAuth, type Message, type MessageSendOptions } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import cron from "node-cron";
 import * as core from "./core";
@@ -8,6 +8,7 @@ import * as state from "./state";
 import { optionalEnv } from "./config";
 
 const GROUP_ID = optionalEnv("GROUP_ID"); // empty on the very first run
+if (GROUP_ID && !GROUP_ID.endsWith("@g.us")) throw new Error("GROUP_ID must be a WhatsApp group");
 const ADMIN_ID = optionalEnv("ADMIN_ID"); // you, for test commands
 const TZ = optionalEnv("TZ_NAME") ?? "America/New_York";
 
@@ -30,6 +31,12 @@ const client = new Client({
   authStrategy: new LocalAuth(), // remembers the login
   puppeteer: { args: ["--no-sandbox"] },
 });
+
+// Player IDs are for scoring and mentions only. All outbound messages go to the configured group.
+async function sendToGroup(content: string | MessageMedia, options: MessageSendOptions): Promise<void> {
+  if (!GROUP_ID) return;
+  await client.sendMessage(GROUP_ID, content, options);
+}
 
 // ---------- Human-like pacing ----------
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -54,20 +61,20 @@ async function replyLikeAPerson(msg: Message, out: string | core.Post): Promise<
   const quoted = messageId(msg); // quotes their message, when WhatsApp gives us its ID
   if (quoted) {
     try {
-      await client.sendMessage(msg.from, text, { mentions, quotedMessageId: quoted });
+      await sendToGroup(text, { mentions, quotedMessageId: quoted });
       return;
     } catch (err) {
       // the quote is nice to have; the reply is not
       console.error(`Couldn't quote message, sending without it:`, errorKind(err));
     }
   }
-  await client.sendMessage(msg.from, text, { mentions });
+  await sendToGroup(text, { mentions });
 }
 
 async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" | "emoji"): Promise<void> {
   if (!out || !GROUP_ID) return;
   const { text, mentions } = asPost(out);
-  await client.sendMessage(GROUP_ID, text, { mentions });
+  await sendToGroup(text, { mentions });
   if (heartbeat) void pingHealthcheck(heartbeat);
 }
 
@@ -189,19 +196,20 @@ async function onMessage(msg: Message): Promise<void> {
     if (!/^(?:card(?: (?:now|\d{4}))?|now|\d{4})?$/.test(arg)) return replyLikeAPerson(msg, core.commands());
     if (!msg.author) return;
     const recap = core.personalRecap(msg.author, arg.replace(/^card ?/, ""));
-    const sent = await core.deliverPrivate(
-      msg.author,
-      recap,
-      arg.startsWith("card"),
-      (to, text) => client.sendMessage(to, text),
-      async (to, card) => {
-        if (!client.pupBrowser) throw new Error("Browser unavailable");
-        const png = await core.renderCard(client.pupBrowser, card, msg, arg === "card now");
-        await client.sendMessage(to, new MessageMedia("image/png", png, "Bible-Wrapped.png"));
-      }
-    );
-    if (sent) await react(msg, "📖");
-    return;
+    if (!arg.startsWith("card") || !recap.card) return replyLikeAPerson(msg, recap.text);
+
+    let png: string;
+    try {
+      if (!client.pupBrowser) throw new Error("Browser unavailable");
+      png = await core.renderCard(client.pupBrowser, recap.card, msg, arg === "card now");
+    } catch {
+      return replyLikeAPerson(msg, "Card unavailable. Here’s your recap.\n" + recap.text);
+    }
+    // Delivery may have succeeded even if the send fails. Don't post a second copy.
+    await humanPause();
+    return sendToGroup(new MessageMedia("image/png", png, "Bible-Wrapped.png"), {
+      quotedMessageId: messageId(msg),
+    });
   }
   if (command === "!me") return replyLikeAPerson(msg, core.myStats(senderId));
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
