@@ -76,7 +76,7 @@ These must never be broken. A PR that has to break one says so in its descriptio
 
 ## 7. Never
 
-1. Never read .env, state.json, backups/ or .wwebjs_auth/ (`.env.example` is fine). Never deploy or ssh. Never run `npm audit fix --force`.
+1. Never read .env, state.json, data/, backups/ or .wwebjs_auth/ (`.env.example` is fine). Never deploy or ssh. Never run `npm audit fix --force`.
 
 ## 8. Review checklist
 
