@@ -3,11 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as state from "../src/state";
+import { seedState } from "./helpers/saved-state";
 
-// state.ts reads state.json from the current folder, so each test gets an empty folder
+// The saved game lives in the current folder, so each test gets an empty folder
 const home = process.cwd();
 beforeEach(() => process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), "state-test-"))));
-afterEach(() => process.chdir(home));
+afterEach(() => {
+  process.chdir(home);
+  vi.unstubAllEnvs();
+});
 
 const player = {
   name: "Ama",
@@ -56,26 +60,23 @@ describe("state", () => {
   });
 
   it("loads a state.json saved before streaks existed", () => {
-    fs.writeFileSync(
-      "state.json",
-      JSON.stringify({
-        today: null,
-        winner: null,
-        hintsGiven: 0,
-        used: [],
-        scores: {
-          "111@c.us": {
-            name: "Ama",
-            points: 6,
-            wins: 1,
-            fastestMin: 2,
-            season: 2026,
-            week: "2026-03-02",
-            weekPoints: 6,
-          },
+    seedState({
+      today: null,
+      winner: null,
+      hintsGiven: 0,
+      used: [],
+      scores: {
+        "111@c.us": {
+          name: "Ama",
+          points: 6,
+          wins: 1,
+          fastestMin: 2,
+          season: 2026,
+          week: "2026-03-02",
+          weekPoints: 6,
         },
-      })
-    );
+      },
+    });
     const s = state.load();
     expect(s).toMatchObject({
       revealed: false,
@@ -96,12 +97,13 @@ describe("state", () => {
   });
 
   it("refuses to load broken JSON instead of wiping scores", () => {
+    vi.stubEnv("STORAGE_BACKEND", "json");
     fs.writeFileSync("state.json", "{ not json");
     expect(() => state.load()).toThrow(/not valid JSON/);
   });
 
   it("refuses to load a file with the wrong shape", () => {
-    fs.writeFileSync("state.json", JSON.stringify({ today: null, scores: "oops" }));
+    seedState({ today: null, scores: "oops" });
     expect(() => state.load()).toThrow(/looks damaged/);
   });
 });
@@ -129,6 +131,7 @@ describe("backup", () => {
 });
 
 it.each(["write", "rename"])("preserves the previous save when %s fails", stage => {
+  vi.stubEnv("STORAGE_BACKEND", "json");
   const previous = state.load();
   previous.scores["111@c.us"] = { ...player };
   state.save(previous);
@@ -155,14 +158,11 @@ it.each(["write", "rename"])("preserves the previous save when %s fails", stage 
 
 it("loads both games from before evidence was supported", () => {
   const common = { answers: ["Noah"], closed: false, postedAt: 1, winner: null };
-  fs.writeFileSync(
-    "state.json",
-    JSON.stringify({
-      ...state.load(),
-      riddle: { ...common, riddle: "Who?" },
-      emojiGame: { ...common, story: "Flood", emoji: "🌊" },
-    })
-  );
+  seedState({
+    ...state.load(),
+    riddle: { ...common, riddle: "Who?" },
+    emojiGame: { ...common, story: "Flood", emoji: "🌊" },
+  });
   const legacy = state.load();
   expect(legacy.riddle?.evidence).toEqual([]);
   expect(legacy.emojiGame?.evidence).toEqual([]);

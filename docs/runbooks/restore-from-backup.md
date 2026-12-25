@@ -1,6 +1,6 @@
 # Restore scores from an off-site backup
 
-Every morning at 6:55 the bot copies `state.json` (all scores, streaks and badges) to
+Every morning at 6:55 the bot saves all scores, streaks and badges as JSON to
 `backups/state-YYYY-MM-DD.json` on the server, keeping 30 days. At 7:00,
 `scripts/offsite-backup.sh` encrypts the newest one with [age](https://github.com/FiloSottile/age)
 and uploads it with [rclone](https://rclone.org), so the scores survive losing the server.
@@ -134,16 +134,17 @@ On the server:
 
 ```bash
 cd /root/scripture-challenge
-pm2 stop scripture-bot                                     # nothing may write state.json during the swap
+pm2 stop scripture-bot                                     # nothing may save during the swap
 [ -f state.json ] && cp state.json backups/state-before-restore.json   # keep the current one, just in case
 cp backups/restore-incoming.json state.json
+npm run db:migrate                                         # load it into SQLite; must print IMPORT_OK
 pm2 start scripture-bot
 pm2 logs scripture-bot --lines 50
 ```
 
 ### 6. Check it worked
 
-- The log shows `Bot is ready`, and no `state.json looks damaged`.
+- The log shows `Bot is ready`, and no `looks damaged`.
 - `!leaderboard` and `!me` in the group show the restored scores.
 
 **If the bot won't start** (`looks damaged` or `not valid JSON`), put the old file back:
@@ -151,6 +152,7 @@ pm2 logs scripture-bot --lines 50
 ```bash
 pm2 stop scripture-bot
 cp backups/state-before-restore.json state.json
+npm run db:migrate
 pm2 start scripture-bot
 ```
 

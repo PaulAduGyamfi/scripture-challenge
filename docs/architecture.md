@@ -5,7 +5,7 @@ layout we're moving toward. The rules the code must keep (I1–I6) are in [AGENT
 
 ## 1. Current architecture
 
-One Node.js process, run by pm2 on a single server. All game state is one JSON file.
+One Node.js process, run by pm2 on a single server. All game state is in one SQLite database.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ flowchart LR
 
   AI <-->|"HTTPS"| CLAUDE["Claude API"]
   SHEET <-->|"HTTPS, published CSV"| GS["Google Sheets"]
-  STATE <-->|"fs"| FILES[("state.json<br/>backups/")]
+  STATE <-->|"fs"| FILES[("data/scripture.db<br/>state.json (copy)<br/>backups/")]
 ```
 
 `types.ts` (books, shared types) is imported by most files and is left off the diagram.
@@ -50,7 +50,7 @@ The source of truth is `SCHEDULE` in `src/schedule.ts`; `bot.ts` runs it with no
 | Time | Cron | Job |
 |---|---|---|
 | 6:50 AM daily | `50 6 * * *` | Reminder: puzzle in 10 minutes |
-| 6:55 AM daily | `55 6 * * *` | Back up `state.json` to `backups/` (no post) |
+| 6:55 AM daily | `55 6 * * *` | Save a JSON copy of the game to `backups/` (no post) |
 | 7:00 AM daily | `0 7 * * *` | Morning puzzle |
 | 9:50 AM daily | `50 9 * * *` | Reminder: Bible Riddle (only with a Riddles tab) |
 | 10:00 AM daily | `0 10 * * *` | Bible Riddle opens |
@@ -95,9 +95,10 @@ skipped. Don't deploy in the 10 minutes before a game.
 | `celebrate` | posted to the group, inside the win message | None |
 | `makeEmoji` | posted to the group as the Emoji Bible clue | Rejects ASCII letters and digits only |
 
-**Where state is written.** Only `state.save()` in `src/state.ts` (write to a temp file, then
-rename), always called inside the `inOrder` queue in `src/core.ts` (I2). `state.backup()` copies
-the file at 6:55. Read-only commands (`!leaderboard`, `!me`, `!today`, …) load it outside the
+**Where state is written.** Only `state.save()` in `src/state.ts`, always called inside the
+`inOrder` queue in `src/core.ts` (I2). It writes SQLite in one transaction, then copies the state to
+`state.json`; `STORAGE_BACKEND=json` makes the JSON file the source of truth instead
+([ADR 0006](adr/0006-keep-state-in-sqlite.md)). `state.backup()` saves a dated JSON copy at 6:55. Read-only commands (`!leaderboard`, `!me`, `!today`, …) load it outside the
 queue, which is safe because saves are atomic.
 
 The open violations of I1 and I4 are listed under "Known violations" in AGENTS.md.

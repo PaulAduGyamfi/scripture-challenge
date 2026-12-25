@@ -179,7 +179,7 @@ export function streak(senderId: string): Post {
   return { text, mentions: [senderId] };
 }
 
-// A dated copy of state.json in backups/, so a bad day can be undone
+// A dated JSON copy of the saved game in backups/, so a bad day can be undone
 export function backupState(): void {
   const file = state.backup();
   if (file) console.log(`Backed up scores to ${file}`);

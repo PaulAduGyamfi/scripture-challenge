@@ -250,19 +250,27 @@ that server. See the [deployment workflow](docs/development-workflow.md) and
 
 ## Backups
 
-The bot saves scores and game progress in `state.json`. Each save writes a
-temporary file and renames it into place. At 6:55 AM the bot copies the current
-file to `backups/` and keeps the newest 30 dated copies.
+The bot saves scores and game progress in SQLite (`data/scripture.db`) and keeps
+a copy in `state.json`. At 6:55 AM it saves a dated JSON copy to `backups/` and
+keeps the newest 30. Run `npm run db:export` to save one now; it replaces any
+copy already made that day.
+
+To go back to the JSON file, run `npm run db:parity`. If it prints `PARITY_OK`,
+set `STORAGE_BACKEND=json` in `.env` and restart the bot. Unset it to return to
+SQLite, after the same check.
 
 **Restoring a local copy replaces all progress since that backup.** Stop the
 bot first with `pm2 stop scripture-bot`. Preserve the current file separately,
 select a known-good dated backup and copy it to `state.json` in the project
-directory. Start the bot with `pm2 restart scripture-bot`. Verify `!today`,
+directory. Run `npm run db:migrate` to load it into SQLite; without this step the
+restore has no effect. Start the bot with `pm2 restart scripture-bot`. Verify `!today`,
 `!leaderboard` and a known player's `!me` before resuming play.
 
 Local copies share the server's failure risk. Follow the
 [encrypted off-site backup and recovery guide](docs/runbooks/restore-from-backup.md)
-to set up a separate copy or recover after server loss.
+to set up a separate copy or recover after server loss. For continuous
+replication, set up [Litestream](deploy/litestream.service) and see
+[how to restore from it](deploy/RESTORE.md).
 
 ## Trying it without WhatsApp
 
