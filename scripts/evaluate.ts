@@ -15,6 +15,7 @@ const fixture = z.object({
   evidence: z.array(z.string()).default([]),
   tag: z.string().default("riddle"),
 });
+const AT_ONCE = 4; // live requests at a time
 const live = process.argv.includes("--live");
 const rows = ["riddle-answers", "semantic"].flatMap(file =>
   readFileSync("test/" + file + ".jsonl", "utf8")
@@ -58,7 +59,11 @@ async function run() {
       if (r.event === "ai_function" && r.outcome === "error") errors++;
     };
   }
-  for (const [index, row] of rows.entries()) {
+  const queue = [...rows.entries()];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await score(...next);
+  };
+  const score = async (index: number, row: (typeof rows)[number]) => {
     const answers = [row.answer, ...row.aliases],
       puzzle = { answers, evidence: row.evidence };
     const direct = (row.game === "emoji" ? namesStory : answersRiddle)(row.guess, answers);
@@ -74,8 +79,13 @@ async function run() {
     }
     record(evaluated, row.win, win);
     if (win !== row.win) misses.push(index + 1);
-    if (errors >= 3) throw new Error("Stopped after three API or response errors");
-  }
+    if (errors >= 3) {
+      queue.length = 0;
+      throw new Error("Stopped after three API or response errors");
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  misses.sort((a, b) => a - b);
   console.log(
     JSON.stringify(
       {

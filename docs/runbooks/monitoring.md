@@ -230,7 +230,7 @@ measure the verifier under controlled inputs. They cannot estimate Claude accura
 
 For a billable run, explicitly supply an Anthropic key through the process environment and run
 `npm run eval:live`. The CLI skips local dotenv loading and hosted monitoring. It sends synthetic
-unmatched evidence cases sequentially, reports request latency, estimated cost, errors and
+unmatched evidence cases four at a time, reports request latency, estimated cost, errors and
 missed case numbers, and stops after three errors. Case numbers are one-based across
 `test/riddle-answers.jsonl` followed by `test/semantic.jsonl`. The CLI fails on any false
 positive, API/parse error or recall below 98%. The direct baseline uses today's matcher.

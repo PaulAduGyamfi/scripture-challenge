@@ -125,6 +125,69 @@ describe("judgeStoryGuess", () => {
   });
 });
 
+describe("judge reply format", () => {
+  const jonah = { story: "Jonah and the big fish", answers: ["jonah"], emoji: "🐋🙏🌊" };
+  const noah = { riddle: "I built a boat on dry land and waited for rain. Who am I?", answers: ["noah"] };
+  const judges = [
+    ["riddle", () => judgeRiddleGuess("the boat builder", noah)],
+    ["emoji", () => judgeStoryGuess("the whale guy", jonah)],
+  ] as const;
+
+  it.each(judges)("asks the API for JSON of a fixed shape: %s", async (_, judge) => {
+    claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah" }));
+    expect(await judge()).toEqual({ intent: "answer", candidate: "Noah" });
+    expect(create.mock.calls[0]?.[0].output_config).toEqual({
+      format: {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          properties: {
+            intent: { type: "string", enum: ["answer", "ambiguous", "not_a_guess"] },
+            candidate: { type: ["string", "null"] },
+          },
+          required: ["intent", "candidate"],
+          additionalProperties: false,
+        },
+      },
+    });
+  });
+
+  it.each([
+    ["ambiguous", null],
+    ["not_a_guess", null],
+    ["ambiguous", "Noah"],
+    ["not_a_guess", "Noah"],
+  ])("reads %s and drops candidate %j", async (intent, candidate) => {
+    claudeSays(JSON.stringify({ intent, candidate }));
+    expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
+  });
+
+  it.each([null, "", "  ", "a".repeat(121)])(
+    "fails closed on an answer with candidate %j",
+    async candidate => {
+      claudeSays(JSON.stringify({ intent: "answer", candidate }));
+      expect(await judgeRiddleGuess("the boat builder", noah)).toBe("not_a_guess");
+    }
+  );
+
+  it("leaves every other AI call as plain text", async () => {
+    create.mockResolvedValue({ content: [{ type: "text", text: "🐋" }] });
+    await aiReadGuess("john three sixteen");
+    await celebrate("Ama", "John 3:16");
+    await makeEmoji("Jonah");
+    await makeHint({
+      book: "John",
+      chapter: 3,
+      verseStart: 16,
+      verseEnd: 16,
+      clue: "For God",
+      text: "For God",
+    });
+    expect(create).toHaveBeenCalledTimes(4);
+    for (const [request] of create.mock.calls) expect(request).not.toHaveProperty("output_config");
+  });
+});
+
 describe("AI_JUDGING switch", () => {
   const jonah = { story: "Jonah and the big fish", answers: ["jonah"], reference: "Jonah 1-2" };
   const noah = { riddle: "I built a boat on dry land and waited for rain. Who am I?", answers: ["noah"] };
