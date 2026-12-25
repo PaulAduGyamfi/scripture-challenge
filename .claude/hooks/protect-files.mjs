@@ -1,7 +1,7 @@
 // Claude Code PreToolUse hook for Edit|Write (see .claude/settings.json): blocks edits to secrets,
 // live data and the deploy script. Exit 2 blocks the edit and shows Claude the reason; exit 0 allows it.
 // Anything unreadable is blocked too, so a bug here stops edits instead of quietly allowing them.
-// Backs AGENTS.md Never 1, and I2/I3 (state.json only changes through the bot).
+// Backs AGENTS.md Never 1, and I2/I3 (saved scores only change through the bot).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,9 @@ function reasonFor(rel) {
     return `${top} holds secrets (AGENTS.md Never 1).`;
   if (atRoot && (top === "state.json" || top === "state.json.tmp")) {
     return `${top} is the live scores; it only changes through the bot (AGENTS.md Never 1, I2, I3).`;
+  }
+  if (top === "data") {
+    return "data/ holds the live database; it only changes through the bot (AGENTS.md I2, I3).";
   }
   if (top === "backups") return "backups/ holds the score backups (AGENTS.md Never 1).";
   if (top === ".wwebjs_auth") return ".wwebjs_auth/ is the bot's WhatsApp login (AGENTS.md Never 1).";
