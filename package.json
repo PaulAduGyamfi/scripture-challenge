@@ -14,6 +14,7 @@
     "test": "vitest run",
     "eval": "node --import tsx scripts/evaluate.ts && vitest run test/*.eval.test.ts",
     "eval:live": "node --import tsx scripts/evaluate.ts --live",
+    "eval:extract": "tsx scripts/extract-eval-candidates.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --coverage.include='src/**' --coverage.reporter=text-summary --coverage.reporter=json-summary",
     "lint": "oxlint src test scripts .claude/hooks",
