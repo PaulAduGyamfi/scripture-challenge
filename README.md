@@ -322,6 +322,14 @@ mask digits, so restore them in rows marked `digits_masked`. Contact details are
 removed, but names typed in a message are not: keep the file private and check
 it before sharing. Git ignores it.
 
+**Scoring them.** Set `expected` to `win`, `wrong` or `not_a_guess` for riddle and
+emoji rows, and to the reference the player meant (`John 3:16`) or `not_a_guess`
+for verse rows. `npm run eval:private` checks the labels. Adding `-- --live` scores
+them against the current prompts and matching rules: it sends the messages and
+clues to Anthropic using the bot's key, so pick a quiet time. It prints row IDs,
+never messages, and fails on any false win or API error. Rows keep the puzzle's
+evidence from that day, so add new evidence to the row as well as the sheet.
+
 | Area | Files |
 | --- | --- |
 | WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts) |
