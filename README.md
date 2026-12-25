@@ -8,9 +8,23 @@ words, or do both for the most points.
 >
 > **Winning reply** · Psalm 23:1 — The LORD is my shepherd; I shall not want.
 
-[How to play](#how-to-play) · [Commands](#commands) · [Setup](#setup) ·
-[Monitoring](#monitoring) · [Updating](#updating) · [Backups](#backups) ·
-[Development](#development) · [Troubleshooting](#troubleshooting)
+[Why it exists](#why-it-exists) · [How to play](#how-to-play) ·
+[Commands](#commands) · [Setup](#setup) · [Monitoring](#monitoring) ·
+[Updating](#updating) · [Backups](#backups) · [Development](#development) ·
+[Troubleshooting](#troubleshooting)
+
+## Why it exists
+
+Each Sunday the church chooses a verse for the congregation to memorize, about
+52 a year. A church leader turned them into a game in the group chat. He posted
+that week's verse as a letter puzzle, gave hints until someone decoded it and
+congratulated the winner. Every round needed him to post, hint and check by
+hand, and after a while the game stopped.
+
+Scripture Challenge does that daily work. It builds each puzzle from the
+church's verse list, posts it on schedule, reads the replies, gives hints and
+keeps score. It also adds streaks, badges, a leaderboard and three more daily
+games.
 
 The bot has run in a church group since October 2026. An early snapshot of the
 group showed 44 people had posted, with 6–18 participants on a typical day and
