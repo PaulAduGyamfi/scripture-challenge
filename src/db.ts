@@ -3,10 +3,12 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import type { State } from "./state";
 
+const dbFile = () => process.env.SQLITE_PATH?.trim() || "./data/scripture.db";
+
 export function openDb(readonly = false): Database.Database {
   // Even loading native bindings must be inside the caller's failure boundary.
   const SQLite: typeof Database = require("better-sqlite3");
-  const file = process.env.SQLITE_PATH?.trim() || "./data/scripture.db";
+  const file = dbFile();
   if (!readonly) fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new SQLite(file, { readonly });
   try {
@@ -53,14 +55,18 @@ export function writeSnapshot(source: () => State) {
   }
 }
 
+// The saved game, or undefined if nothing has been saved in SQLite yet
 export function readSnapshot(): unknown {
+  if (!fs.existsSync(dbFile())) return undefined;
   const db = openDb(true);
   try {
     return db.transaction(() => {
       const row = db.prepare<[], { data: string }>("SELECT data FROM game_state WHERE id = 1").get();
-      if (!row) throw new Error("Missing snapshot");
+      if (!row) return undefined;
       const players = db
-        .prepare<[], { player_id: string; data: string }>("SELECT player_id, data FROM players")
+        .prepare<[], { player_id: string; data: string }>(
+          "SELECT player_id, data FROM players ORDER BY rowid"
+        )
         .all();
       return {
         ...JSON.parse(row.data),

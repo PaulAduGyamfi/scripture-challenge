@@ -71,6 +71,7 @@ function fixture(): State {
 beforeEach(() => {
   process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), "mirror-")));
   vi.stubEnv("SQLITE_PATH", "");
+  vi.stubEnv("STORAGE_BACKEND", "json"); // SQLite as the mirror; see storage-backend.test.ts for the reverse
 });
 afterEach(() => {
   const dir = process.cwd();

@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../src/sheet", () => import("./helpers/core-setup").then(f => f.sheetMock));
@@ -7,6 +6,7 @@ vi.mock("../src/ai", () => import("./helpers/core-setup").then(f => f.aiMock));
 import * as core from "../src/core";
 import * as ai from "../src/ai";
 import * as state from "../src/state";
+import { wipeState } from "./helpers/saved-state";
 import {
   fakes,
   MIN,
@@ -67,7 +67,7 @@ describe("handleMessage", () => {
   });
 
   it("stays quiet when no puzzle has been posted", async () => {
-    fs.rmSync("state.json");
+    wipeState();
     expect(await core.handleMessage(AMA, "Ama", "John 3:16")).toBeNull();
   });
 
@@ -276,7 +276,7 @@ describe("bonus spots after the winner", () => {
 
 describe("!today", () => {
   it("says when there's no puzzle yet", () => {
-    fs.rmSync("state.json");
+    wipeState();
     expect(core.todayPuzzle().text).toContain("No puzzle yet");
   });
 

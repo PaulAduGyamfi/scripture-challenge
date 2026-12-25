@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { writeSnapshot } from "./db";
-import { logger, errorKind } from "./logger";
+import { readSnapshot, writeSnapshot } from "./db";
+import { logger, errorKind, hashSender } from "./logger";
 import { BOOKS } from "./types";
 
-// The exact shape of state.json. If the file doesn't match, the bot refuses to start
+// The exact shape of the saved game. If it doesn't match, the bot refuses to start
 // instead of quietly wiping everyone's scores.
 const TodaySchema = z.object({
   book: z.enum(BOOKS),
@@ -102,68 +102,123 @@ export type RiddleGame = z.infer<typeof RiddleGameSchema>;
 const FILE = "state.json";
 const BACKUPS = "backups";
 const KEEP_BACKUPS = 30;
-const RESTORE = `Copy the newest file from the ${BACKUPS} folder over ${FILE}.`;
+
+// Where the game is saved. STORAGE_BACKEND=json is the rollback; each backend also keeps the
+// other one's copy up to date, so switching only takes a restart.
+function backend(): "json" | "sqlite" {
+  const value = process.env.STORAGE_BACKEND?.trim() || "sqlite";
+  if (value !== "json" && value !== "sqlite") {
+    throw new Error('STORAGE_BACKEND must be "json" or "sqlite"');
+  }
+  return value;
+}
 
 export function load(): State {
-  if (!fs.existsSync(FILE)) {
-    return {
-      today: null,
-      winner: null,
-      hintsGiven: 0,
-      revealed: false,
-      lateSolvers: [],
-      hints: [],
-      onTrack: [],
-      used: [],
-      history: [],
-      review: null,
-      reviewed: [],
-      emojiGame: null,
-      storiesUsed: [],
-      riddle: null,
-      riddlesUsed: [],
-      scores: {},
-    };
-  }
+  return (backend() === "sqlite" ? readSqlite() : readJson()) ?? emptyState();
+}
+
+function emptyState(): State {
+  return {
+    today: null,
+    winner: null,
+    hintsGiven: 0,
+    revealed: false,
+    lateSolvers: [],
+    hints: [],
+    onTrack: [],
+    used: [],
+    history: [],
+    review: null,
+    reviewed: [],
+    emojiGame: null,
+    storiesUsed: [],
+    riddle: null,
+    riddlesUsed: [],
+    scores: {},
+  };
+}
+
+function readJson(): State | null {
+  if (!fs.existsSync(FILE)) return null;
+  const restore = `Copy the newest file from the ${BACKUPS} folder over ${FILE}.`;
   let raw: unknown;
   try {
     raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
   } catch {
-    throw new Error(`${FILE} is not valid JSON. ${RESTORE}`);
+    throw new Error(`${FILE} is not valid JSON. ${restore}`);
   }
+  return validate(raw, FILE, restore);
+}
+
+function readSqlite(): State | null {
+  const raw = readSnapshot();
+  if (raw === undefined) {
+    // Starting empty here would wipe everyone's scores, so make the import a deliberate step
+    if (fs.existsSync(FILE)) {
+      throw new Error(`SQLite has no saved game, but ${FILE} exists. Import it with: npm run db:migrate`);
+    }
+    return null;
+  }
+  const restore = `Copy the newest file from the ${BACKUPS} folder over ${FILE}, then run: npm run db:migrate`;
+  return validate(raw, "The SQLite database", restore);
+}
+
+function validate(raw: unknown, source: string, restore: string): State {
   const parsed = StateSchema.safeParse(raw);
-  if (!parsed.success) {
-    const problems = parsed.error.issues.map(i => `${i.path.map(String).join(".")}: ${i.message}`);
-    throw new Error(`${FILE} looks damaged (${problems.join("; ")}). ${RESTORE}`);
+  if (parsed.success) return parsed.data;
+  const problems = parsed.error.issues.map(({ path: keys, message }) => {
+    // scores is keyed by WhatsApp ID, which must not reach the logs
+    const field = keys.map((key, i) =>
+      i === 1 && keys[0] === "scores" ? hashSender(String(key)) : String(key)
+    );
+    return `${field.join(".")}: ${message}`;
+  });
+  throw new Error(`${source} looks damaged (${problems.join("; ")}). ${restore}`);
+}
+
+// The chosen backend must succeed. The other one is only a copy, so its failure is logged.
+export function save(s: State): void {
+  if (backend() === "sqlite") {
+    writeSnapshot(() => s);
+    mirror("json_mirror_failed", () => writeJson(FILE, s));
+  } else {
+    writeJson(FILE, s);
+    mirror("sqlite_mirror_failed", () => writeSnapshot(() => s));
   }
-  return parsed.data;
 }
 
 // Writes to a temporary file first, then swaps it in, so a crash mid-save
-// can never leave a half-written state.json.
-export function save(s: State): void {
-  const tmp = `${FILE}.tmp`;
+// can never leave a half-written file.
+function writeJson(file: string, s: State): void {
+  const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, FILE);
+  fs.renameSync(tmp, file);
+}
+
+function mirror(event: string, write: () => void): void {
   try {
-    writeSnapshot(() => s);
+    write();
   } catch (error) {
     try {
-      logger.error({ event: "sqlite_mirror_failed", error: errorKind(error) }, "SQLite mirror failed");
+      logger.error({ event, error: errorKind(error) }, "Storage mirror failed");
     } catch {
-      // A logging failure must not invalidate a completed JSON save.
+      // A logging failure must not invalidate a completed save.
     }
   }
 }
-// Copies state.json to backups/state-2026-03-04.json, keeping the newest 30 days
+
+// Saves the game as JSON in backups/state-2026-03-04.json, keeping the newest 30 days
 export function backup(now = new Date()): string | null {
-  if (!fs.existsSync(FILE)) return null;
+  const sqlite = backend() === "sqlite";
+  const s = sqlite ? readSqlite() : null;
+  if (sqlite ? !s : !fs.existsSync(FILE)) return null;
   fs.mkdirSync(BACKUPS, { recursive: true });
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
     .map(n => String(n).padStart(2, "0"))
     .join("-");
   const dest = path.join(BACKUPS, `state-${day}.json`);
-  fs.copyFileSync(FILE, dest);
+  if (s) writeJson(dest, s);
+  else fs.copyFileSync(FILE, dest);
   const old = fs
     .readdirSync(BACKUPS)
     .filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f))

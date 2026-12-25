@@ -4,6 +4,7 @@ import { Client, LocalAuth, type Message } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
 import cron from "node-cron";
 import * as core from "./core";
+import * as state from "./state";
 import { optionalEnv } from "./config";
 
 const GROUP_ID = optionalEnv("GROUP_ID"); // empty on the very first run
@@ -19,6 +20,8 @@ try {
 // Run the whole bot on church time, so the week and season reset at the same midnight the
 // cron jobs use. Otherwise a UTC server would reset before the Sunday 8:05 PM wrap-up.
 process.env.TZ = TZ;
+
+state.load(); // stop here if the saved game is missing or damaged, not on the first message
 
 // Log unexpected errors instead of dying silently; pm2 keeps the logs
 process.on("unhandledRejection", err => console.error("Unhandled error:", errorKind(err)));

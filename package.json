@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "build": "tsc",
     "db:migrate": "tsx scripts/migrate-json-to-sqlite.ts",
+    "db:export": "tsx scripts/export-state.ts",
     "db:parity": "tsx scripts/check-parity.ts",
     "sim": "tsx src/sim.ts",
     "dev": "tsx src/bot.ts",

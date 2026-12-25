@@ -1,0 +1,15 @@
+# Streams the game database to a private S3-compatible bucket (Cloudflare R2 or AWS S3).
+# Litestream 0.5 or newer. Settings come from /etc/litestream.env; see litestream.service.
+# AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are read from the environment automatically.
+snapshot:
+  interval: 24h
+  retention: 168h # keep 7 days, so a bad day can be undone
+
+dbs:
+  - path: /root/scripture-challenge/data/scripture.db
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: scripture-challenge
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: auto # right for R2; on AWS S3, use the bucket's region

@@ -36,6 +36,7 @@ it.each(["ok", "offline", "timeout", "http"])("uses a bounded GET and fails open
 
 const jobs = new Map<string, () => void>();
 const send = vi.fn();
+const startup: string[] = [];
 beforeAll(async () => {
   vi.doMock("node-cron", () => ({
     default: { schedule: (time: string, job: () => void) => jobs.set(time, job) },
@@ -48,11 +49,12 @@ beforeAll(async () => {
     newRiddle: async () => "riddle",
     newEmojiGame: async () => "emoji",
   }));
+  vi.doMock("../src/state", () => ({ load: () => startup.push("load state") })); // never the real saved game
   vi.doMock("whatsapp-web.js", () => ({
     LocalAuth: vi.fn(),
     Client: class {
       on = vi.fn();
-      initialize = vi.fn().mockResolvedValue(undefined);
+      initialize = async () => startup.push("connect");
       sendMessage = send;
     },
   }));
@@ -60,6 +62,10 @@ beforeAll(async () => {
   vi.stubEnv("TZ", process.env.TZ);
   await import("../src/bot");
   on.mockRestore();
+});
+
+it("checks the saved game before connecting to WhatsApp", () => {
+  expect(startup).toEqual(["load state", "connect"]);
 });
 
 it.each(["riddle", "emoji"] as const)("pings only after the scheduled %s send succeeds", async slot => {
