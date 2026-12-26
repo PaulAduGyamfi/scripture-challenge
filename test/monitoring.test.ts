@@ -62,6 +62,7 @@ it("batches only approved values from Pino without forwarding local fields", asy
   const usage = {
     fn: "askClaude",
     model: "claude-haiku-4-5-20251001",
+    promptVersion: "v2.0",
     inputTokens: 203,
     outputTokens: 24,
     estimatedCostUsd: 0.000323,
@@ -87,10 +88,12 @@ it("batches only approved values from Pino without forwarding local fields", asy
     event: "ai_request",
     fn: "private",
     outcome: "secret",
+    promptVersion: "private",
     error: "123@lid",
     latencyMs: "secret",
     inputTokens: { name: "private" },
   });
+  monitor({ event: "ai_function", fn: "aiReadGuess", outcome: "capped" });
   monitor({ event: "unknown", ...privateFields });
   expect(post).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1000);
@@ -113,6 +116,7 @@ it("batches only approved values from Pino without forwarding local fields", asy
     { event: "healthcheck", dt, slot: "riddle", status: 503 },
     { event: "healthcheck", dt, slot: "emoji", status: 503 },
     { event: "ai_request", dt },
+    { event: "ai_function", dt, fn: "aiReadGuess", outcome: "capped" },
   ]);
 });
 

@@ -91,7 +91,7 @@ skipped. Don't deploy in the 10 minutes before a game.
 |---|---|---|
 | `aiReadGuess` | a guessed reference | Yes: Zod, `findBook`, then `isCorrect` against the answer, which the AI never sees |
 | `judgeRiddleGuess`, `judgeStoryGuess` | **points and closing the game** | **No.** A `correct` verdict wins outright (known violation of I1; `AI_JUDGING=off` disables it) |
-| `makeHint` | posted to the group | None |
+| `makeHint` | posted to the group | Yes: `hintProblem` rejects the book name, digits and longer words of the verse; one retry, then the clue's first word |
 | `celebrate` | posted to the group, inside the win message | None |
 | `makeEmoji` | posted to the group as the Emoji Bible clue | Rejects ASCII letters and digits only |
 

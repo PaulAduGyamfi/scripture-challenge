@@ -204,7 +204,7 @@ export function extract(
     if (!message) continue;
     const at = event.time - event.latencyMs;
     for (const [i, ai] of calls.entries()) {
-      if (ai.outcome === "disabled") continue; // the AI never saw it
+      if (ai.outcome === "disabled" || ai.outcome === "capped") continue; // the AI never saw it
       const game = GAMES[ai.fn];
       const day = dayKey(at);
       const puzzle = scrubAll(puzzleFor(game, backups, at));
