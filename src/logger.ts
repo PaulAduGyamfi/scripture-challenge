@@ -1,9 +1,22 @@
-import { createHash } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash, randomUUID } from "node:crypto";
 import pino from "pino";
 import { monitor } from "./monitoring";
 
+// Messages overlap while the AI is thinking, so every log line about one carries the same random
+// reference. Without it an AI call can't be matched to its message.
+const messageRef = new AsyncLocalStorage<string>();
+export function withMessageRef<T>(work: () => T): T {
+  return messageRef.run(randomUUID().slice(0, 8), work);
+}
+export function currentRef(): { messageRef?: string } {
+  const ref = messageRef.getStore();
+  return ref ? { messageRef: ref } : {};
+}
+
 export const logger = pino({
   base: null,
+  mixin: currentRef,
   enabled: !process.env.VITEST,
   hooks: {
     logMethod(args, method) {

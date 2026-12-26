@@ -15,7 +15,7 @@ flowchart LR
   subgraph process["Node.js process"]
     BOT["bot.ts<br/>connection, commands,<br/>cron, health check"]
     SIM["sim.ts<br/>terminal simulator"]
-    CORE["core.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
+    CORE["core.ts, decide.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
     GAME["domain/<br/>pure rules: matching, scoring,<br/>streaks, calendar"]
     AI["ai.ts<br/>prompts, Claude calls"]
     SHEET["sheet.ts<br/>CSV download + validation"]
@@ -74,7 +74,7 @@ skipped. Don't deploy in the 10 minutes before a game.
 
 **Where player text enters.** Only `onMessage` in `src/bot.ts`, for messages in `GROUP_ID`:
 
-- the message text → `core.handleMessage` → `game.ts` matching (`parseReference`, `matchesDecode`,
+- the message text → `core.handleMessage` → `decide.ts` → `domain/matching.ts` (`parseReference`, `matchesDecode`,
   `startsVerse`, `quotesVerse`, `namesStory`), and on to the AI in `aiReadGuess`,
   `judgeRiddleGuess` and `judgeStoryGuess`;
 - the WhatsApp display name (`pushname`, set by the player) → stored in `state.json` and sent to
@@ -101,6 +101,12 @@ skipped. Don't deploy in the 10 minutes before a game.
 ([ADR 0006](adr/0006-keep-state-in-sqlite.md)). `state.backup()` saves a dated JSON copy at 6:55. Read-only commands (`!leaderboard`, `!me`, `!today`, …) load it outside the
 queue, which is safe because saves are atomic.
 
+**How a message is handled.** `handleMessage` runs `decide()` inside the `inOrder` queue. If the AI is
+needed, `decide()` returns the question, `core.ts` asks it **outside** the queue, and `decide()` runs again
+on freshly loaded state, so a game that was won, closed or replaced meanwhile can't be won twice. Exact
+answers never wait for the AI. Messages that needed it finish in the order they arrived. WhatsApp's short
+message ID is kept in `processed_messages` for 7 days, so a message delivered twice is handled once.
+
 The open violations of I1 and I4 are listed under "Known violations" in AGENTS.md.
 
 ## 2. Target architecture
@@ -124,7 +130,7 @@ src/
 |---|---|
 | `types.ts` (`game.ts` is now `domain/matching.ts`) | `domain/` |
 | scoring, streak and badge rules, point constants | done: `domain/scoring.ts`, `domain/streaks.ts`, `domain/calendar.ts` |
-| use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
+| use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `decide.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
 | `ai.ts` | `ai/` |
 | `state.ts`, `sheet.ts`, `config.ts` | `infrastructure/` |
 | WhatsApp client, cron, health check in `bot.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |

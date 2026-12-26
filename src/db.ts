@@ -77,3 +77,28 @@ export function readSnapshot(): unknown {
     db.close();
   }
 }
+
+// WhatsApp message IDs that were already handled, so a repeat after a reconnect is ignored
+const KEEP_MESSAGES_MS = 7 * 24 * 60 * 60_000;
+
+export function wasProcessed(messageId: string): boolean {
+  const db = openDb();
+  try {
+    return db.prepare("SELECT 1 FROM processed_messages WHERE message_id = ?").get(messageId) !== undefined;
+  } finally {
+    db.close();
+  }
+}
+
+export function markProcessed(messageId: string, now: number): void {
+  const db = openDb();
+  try {
+    db.prepare("INSERT OR IGNORE INTO processed_messages (message_id, processed_at) VALUES (?, ?)").run(
+      messageId,
+      now
+    );
+    db.prepare("DELETE FROM processed_messages WHERE processed_at < ?").run(now - KEEP_MESSAGES_MS);
+  } finally {
+    db.close();
+  }
+}

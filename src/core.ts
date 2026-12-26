@@ -1,26 +1,17 @@
 import { groupWrapped, wrappedPeriod } from "./wrapped";
-import { hashSender, logger, snippet } from "./logger";
-import {
-  parseReference,
-  mightBeReference,
-  isCorrect,
-  formatRef,
-  matchesDecode,
-  namesStory,
-  startsVerse,
-  quotesVerse,
-} from "./domain/matching";
+import { errorKind, hashSender, logger, snippet, withMessageRef } from "./logger";
+import { formatRef } from "./domain/matching";
 import { firstWordHint } from "./domain/hint-check";
 import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } from "./ai";
 import { loadScriptures, loadStories, loadRiddles } from "./sheet";
 import * as state from "./state";
 import type { Scripture } from "./types";
-import { verifyInterpretation } from "./domain/evidence";
-import { answersRiddle } from "./domain/riddle-matching";
 import { dayKey } from "./domain/calendar";
 import { oldVerses, REVIEW_MIN_POOL } from "./domain/review";
 import { EMOJI_POINTS, REVIEW_POINTS, RIDDLE_POINTS } from "./domain/scoring";
-import { lateAnswer, onTrackAnswer, winEmoji, winReview, winRiddle, winToday } from "./answers";
+import { cheer } from "./answers";
+import { markProcessed, wasProcessed } from "./db";
+import { decide, type Decision, type Findings, type Incoming, type Question, type Trace } from "./decide";
 import { pick, plural, puzzleOf, riddleAnswer, verseBlock, type Reply } from "./format";
 import { tracking } from "./players";
 import { when } from "./schedule";
@@ -41,8 +32,8 @@ export {
 } from "./replies";
 
 // Everything that changes state.json waits its turn here, one at a time, in order.
-// Without this, a slow AI check could let a later answer "win", or an answer that was
-// waiting on the AI could save over the 12 PM hint or the new puzzle with an old copy.
+// Without this, two answers could both "win", or one could save over the 12 PM hint or the new
+// puzzle with an old copy. Never wait for the AI in here: everyone else would wait too.
 let queue: Promise<unknown> = Promise.resolve();
 function inOrder<T>(fn: () => Promise<T>): Promise<T> {
   const p = queue.then(fn);
@@ -89,110 +80,96 @@ function pickPuzzle(all: Scripture[]): string {
   );
 }
 
-// sentAt = when the person sent the message, in milliseconds
+// Messages that needed the AI finish in the order they arrived, however long each call takes, so the
+// earlier of two descriptions still wins. Exact answers never wait here.
+let slowLane: Promise<unknown> = Promise.resolve();
+
+async function answer(message: Incoming, trace: Trace): Promise<Exclude<Decision, { ask: unknown }>> {
+  const found: Findings = {};
+  const next = () => inOrder(async () => decide(state.load(), message, found, trace));
+  let step = await next();
+  if (!("ask" in step)) return step;
+
+  const earlier = slowLane;
+  let finished = () => {};
+  slowLane = new Promise<void>(resolve => (finished = resolve));
+  try {
+    while ("ask" in step) {
+      await lookUp(step.ask, message.text, found); // outside the queue, so nobody else waits for it
+      await earlier;
+      step = await next();
+    }
+    return step;
+  } finally {
+    finished();
+  }
+}
+
+async function lookUp(ask: Question, text: string, found: Findings): Promise<void> {
+  if (ask.about === "reference") {
+    found.reference = { puzzles: ask.puzzles, guess: await aiReadGuess(text) };
+  } else if (ask.about === "riddle") {
+    found.riddle = { puzzle: ask.game.postedAt, result: await judgeRiddleGuess(text, ask.game) };
+  } else {
+    found.emoji = { puzzle: ask.game.postedAt, result: await judgeStoryGuess(text, ask.game) };
+  }
+}
+
+// WhatsApp can deliver a message again after a reconnect. The game carries on if this check fails.
+const inProgress = new Set<string>();
+function safely<T>(check: () => T, otherwise: T): T {
+  try {
+    return check();
+  } catch (error) {
+    logger.warn({ event: "dedupe_failed", error: errorKind(error) });
+    return otherwise;
+  }
+}
+
+// sentAt = when the person sent the message, in milliseconds. messageId stops repeats being handled twice.
 export async function handleMessage(
   senderId: string,
   senderName: string,
   text: string,
-  sentAt = Date.now()
+  sentAt = Date.now(),
+  messageId?: string
 ): Promise<Reply | null> {
-  const start = Date.now();
-  let path: "ai_ref" | "ai_riddle" | "ai_emoji" | undefined;
-  let verdict = "error";
-  let rejectedAiWin = false;
-  let verification: ReturnType<typeof verifyInterpretation> | undefined;
+  if (!messageId) return handle(senderId, senderName, text, sentAt);
+  if (inProgress.has(messageId) || safely(() => wasProcessed(messageId), false)) return null;
+  inProgress.add(messageId);
   try {
-    const reply = await inOrder<Reply | null>(async () => {
-      const s = state.load();
-      const today = s.today && !s.revealed ? s.today : null; // after the reveal, nothing left to win
-      const review = s.review && !s.review.closed ? s.review : null;
-      const game = s.emojiGame && dayKey(s.emojiGame.postedAt) === dayKey(sentAt) ? s.emojiGame : null;
-      const riddle = s.riddle && dayKey(s.riddle.postedAt) === dayKey(sentAt) ? s.riddle : null;
-      if (!today && !review && !game && !riddle) return null;
-
-      // The AI only looks at messages that might be a reference, so "see you at 5pm" costs nothing
-      let guess = !today && !review ? null : parseReference(text);
-      if ((today || review) && !guess && mightBeReference(text)) {
-        path = "ai_ref";
-        guess = await aiReadGuess(text);
-      }
-      const matches = (v: Scripture) => ({ ref: isCorrect(guess, v), words: matchesDecode(text, v.clue) });
-
-      // The morning puzzle comes first; the review only gets answers that are clearly for it
-      const forToday = today ? matches(today) : { ref: false, words: false };
-      if (today && (forToday.ref || forToday.words)) {
-        if (s.winner) return lateAnswer(s, senderId, senderName, sentAt);
-        return winToday(s, today, forToday, senderId, senderName, sentAt);
-      }
-      // Knows the verse but hasn't decoded it all: +1 once, and the puzzle stays open for the full answer
-      if (today && !s.winner && (startsVerse(text, today.clue) || quotesVerse(text, today.text))) {
-        return onTrackAnswer(s, senderId, senderName, sentAt);
-      }
-      // Today's review, even once it's closed, so a late right answer gets 👏, not 🤔
-      const lastReview = s.review && dayKey(s.review.verse.postedAt) === dayKey(sentAt) ? s.review : null;
-      const forReview = lastReview ? matches(lastReview.verse) : { ref: false, words: false };
-      if (lastReview && (forReview.ref || forReview.words)) {
-        if (!lastReview.closed) return winReview(s, lastReview, forReview, senderId, senderName, sentAt);
-        return lastReview.winner ? { kind: "react", emoji: "👏" } : null; // after the reveal: nothing
-      }
-
-      // Bible Riddle and Emoji Bible answers are names, so they're checked last: open games first,
-      // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
-      if (riddle && !riddle.closed && answersRiddle(text, riddle.answers))
-        return winRiddle(s, riddle, senderId, senderName, sentAt);
-      if (game && !game.closed && namesStory(text, game.answers))
-        return winEmoji(s, game, senderId, senderName, sentAt);
-      for (const g of [riddle, game]) {
-        if (g?.closed && ("riddle" in g ? answersRiddle(text, g.answers) : namesStory(text, g.answers)))
-          return g.winner ? { kind: "react", emoji: "👏" } : null;
-      }
-      // A proposed identity also needs independent evidence from the original message.
-      const judgeable = !guess && /[a-z]{3}/i.test(text);
-      let judgedWrong = false;
-      if (riddle && !riddle.closed && judgeable) {
-        if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_riddle";
-        const result = await judgeRiddleGuess(text, riddle);
-        const judgment = verifyInterpretation(text, riddle, result);
-        verification = judgment;
-        if (judgment === "verified") return winRiddle(s, riddle, senderId, senderName, sentAt);
-        if (judgment === "unverified") {
-          rejectedAiWin = true;
-          return null;
-        }
-        if (judgment === "wrong") judgedWrong = true;
-      }
-      if (game && !game.closed && judgeable) {
-        if (process.env.AI_JUDGING?.trim().toLowerCase() !== "off") path = "ai_emoji";
-        const result = await judgeStoryGuess(text, game);
-        const judgment = verifyInterpretation(text, game, result);
-        verification = judgment;
-        if (judgment === "verified") return winEmoji(s, game, senderId, senderName, sentAt);
-        if (judgment === "unverified") {
-          rejectedAiWin = true;
-          return null;
-        }
-        if (judgment === "wrong") judgedWrong = true;
-      }
-      if (judgedWrong) return { kind: "react", emoji: "🤔" };
-
-      const somethingOpen = (today && !s.winner) || review;
-      return guess && somethingOpen ? { kind: "react", emoji: "🤔" } : null; // no spam, just a reaction
-    });
-    verdict =
-      reply?.kind === "react" ? (reply.emoji === "🤔" ? "wrong" : "late") : (reply?.kind ?? "ignored");
-    return reply;
+    return await handle(senderId, senderName, text, sentAt, messageId);
   } finally {
-    logger.info({
-      event: "message",
-      hashedSenderId: hashSender(senderId),
-      path: path ?? (verdict === "ignored" ? "ignored" : "deterministic"),
-      latencyMs: Date.now() - start,
-      verdict,
-      ...(verification ? { verification } : {}),
-      ...(rejectedAiWin ? { rejectedAiWin } : {}),
-      ...(path ? { snippet: snippet(text) } : {}),
-    });
+    inProgress.delete(messageId);
   }
+}
+
+function handle(senderId: string, senderName: string, text: string, sentAt: number, messageId?: string) {
+  return withMessageRef(async () => {
+    const start = Date.now();
+    const trace: Trace = {};
+    let verdict = "error";
+    try {
+      const { reply, cheer: winner } = await answer({ senderId, senderName, text, sentAt }, trace);
+      // Only now, so a crash while the AI was thinking doesn't lose the answer
+      if (messageId) safely(() => markProcessed(messageId, Date.now()), undefined);
+      verdict =
+        reply?.kind === "react" ? (reply.emoji === "🤔" ? "wrong" : "late") : (reply?.kind ?? "ignored");
+      if (!winner || !reply || !("text" in reply)) return reply;
+      return { ...reply, text: `${await cheer(winner.name, winner.ref)}\n\n${reply.text}` };
+    } finally {
+      logger.info({
+        event: "message",
+        hashedSenderId: hashSender(senderId),
+        path: trace.path ?? (verdict === "ignored" ? "ignored" : "deterministic"),
+        latencyMs: Date.now() - start,
+        verdict,
+        ...(trace.verification ? { verification: trace.verification } : {}),
+        ...(trace.rejectedAiWin ? { rejectedAiWin: true } : {}),
+        ...(trace.path ? { snippet: snippet(text) } : {}),
+      });
+    }
+  });
 }
 
 // The scheduled hints skip a solved puzzle; the admin's !grouphint passes evenIfSolved to give one anyway

@@ -117,6 +117,21 @@ describe("extract", () => {
     ]);
   });
 
+  it("pairs overlapping messages by their reference, not by order", () => {
+    const ref = (messageRef: string, line: string) => JSON.stringify({ ...JSON.parse(line), messageRef });
+    const { candidates, unpaired } = run([
+      ref("a", ai("judgeRiddleGuess", "answer", NOW - 30)),
+      ref("b", ai("judgeRiddleGuess", "not_a_guess", NOW - 20)),
+      ref("b", msg("ai_riddle", "running late", {}, NOW - 10)),
+      ref("a", msg("ai_riddle", "Moses", { verdict: "wrong", verification: "wrong" })),
+    ]);
+    expect(unpaired).toBe(0);
+    expect(candidates.map(c => [c.message, c.prod_verdict])).toEqual([
+      ["running late", "not_a_guess"],
+      ["Moses", "wrong"],
+    ]);
+  });
+
   it("skips and counts messages whose AI call is missing, stale or doubled", () => {
     const call = ai("judgeRiddleGuess", "answer");
     const text = msg("ai_riddle", "Moses");

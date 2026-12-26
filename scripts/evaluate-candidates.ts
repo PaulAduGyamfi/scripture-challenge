@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { isChatter } from "../src/domain/chatter";
 import { verifyInterpretation } from "../src/domain/evidence";
 import { findBook, mightBeReference, namesStory, parseReference } from "../src/domain/matching";
 import { answersRiddle } from "../src/domain/riddle-matching";
@@ -108,7 +109,7 @@ export function readRows(text: string) {
   return { rows, errors, skipped };
 }
 
-// The steps below follow handleMessage in src/core.ts; a test runs the same cases through both
+// The steps below follow decide() in src/decide.ts; a test runs the same cases through both
 async function readReference(message: string, ai: Ai): Promise<Guess | null> {
   return parseReference(message) ?? (mightBeReference(message) ? await ai.aiReadGuess(message) : null);
 }
@@ -136,7 +137,7 @@ async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Pro
   let got: string = guess ? "wrong" : "not_a_guess"; // a verse reference gets 🤔
   let namedIt = false;
   if (direct) got = "win";
-  else if (!guess && /[a-z]{3}/i.test(message)) {
+  else if (!guess && /[a-z]{3}/i.test(message) && !isChatter(message)) {
     const result =
       row.game === "riddle"
         ? await ai.judgeRiddleGuess(message, row.context.puzzle!)
