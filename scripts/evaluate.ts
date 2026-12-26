@@ -36,6 +36,7 @@ async function run() {
     throw new Error("Live eval requires ANTHROPIC_API_KEY in the process environment");
   process.env.DOTENV_CONFIG_PATH = "/dev/null";
   process.env.AI_JUDGING = "on";
+  process.env.MAX_DAILY_AI_CALLS = "1000000"; // the cap is for the live bot
   delete process.env.BETTER_STACK_SOURCE_TOKEN;
   const ai = live ? await import("../src/ai") : null;
   const baseline = counts(),

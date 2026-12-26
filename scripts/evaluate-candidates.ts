@@ -160,6 +160,7 @@ export function evaluateRow(row: Row, ai: Ai): Promise<Result> {
 async function runLive(rows: Row[]) {
   // Set before src/ai.ts loads .env, which never replaces a value that's already set
   process.env.AI_JUDGING = "on";
+  process.env.MAX_DAILY_AI_CALLS = "1000000"; // the cap is for the live bot
   process.env.BETTER_STACK_SOURCE_TOKEN = "";
   const ai = await import("../src/ai");
   const { logger } = await import("../src/logger");

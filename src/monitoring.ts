@@ -50,6 +50,10 @@ function externalEvent(record: Record<string, unknown>) {
           "makeEmoji",
         ]),
         model: category(record.model, ["claude-haiku-4-5-20251001"]),
+        promptVersion:
+          typeof record.promptVersion === "string" && /^v\d+\.\d+$/.test(record.promptVersion)
+            ? record.promptVersion
+            : undefined,
         outcome: category(record.outcome, [
           "answer",
           "ambiguous",
@@ -57,6 +61,7 @@ function externalEvent(record: Record<string, unknown>) {
           "wrong",
           "not_a_guess",
           "disabled",
+          "capped",
           "success",
           "error",
         ]),

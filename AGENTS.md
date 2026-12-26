@@ -20,7 +20,9 @@ small, reversible steps.
 | Build | `npm run build` (compiles to `dist/`) |
 | Lint | `npm run lint` (oxlint; prints every error and warning) |
 | Lint, as CI runs it | `npm run lint:ci` (fails on any error, or if warnings rise above the `--max-warnings` count; lower that count when you fix one) |
-| Format | `npm run format` to rewrite, `npm run format:check` to check (Prettier; `src/`, `test/`, `.claude/hooks/`) |
+| Format | `npm run format` to rewrite, `npm run format:check` to check (Prettier; `src/`, `test/`, `scripts/`, `evals/`, `.claude/hooks/`) |
+| Eval, offline | `npm run eval` (free: checks the answer verifier with a simulated model) |
+| Eval, live | `npm run eval:golden` (calls Claude and costs money; needs `ANTHROPIC_API_KEY` in the environment) |
 | Simulator | `npm run sim` (plays the game in the terminal; needs `ANTHROPIC_API_KEY` and `SHEET_CSV_URL`) |
 
 `npm run sim` reads and writes `state.json` in the current folder, so only run it in a separate
@@ -35,9 +37,10 @@ copy of the project, never in the live server's folder.
 - `src/players.ts`: player records, season and week resets, rankings.
 - `src/format.ts`: shared message helpers (`Post`, `Reply`, `replyTo`, tags, times, references).
 - `src/schedule.ts`: the schedule (`SCHEDULE`) and `timeOf`.
-- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story and riddle answers), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `review.ts` (which old verses can come back).
+- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story and riddle answers), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `review.ts` (which old verses can come back).
 - `src/game.ts`: re-exports `src/domain/matching.ts` for older imports.
 - `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, the `AI_JUDGING` switch.
+- `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
 - `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles), with the last good copy as fallback.
 - `src/state.ts`: the `state.json` schema (Zod), loading, atomic saving, and daily backups.
 - `src/config.ts`: reading settings from `.env`.
@@ -57,7 +60,7 @@ These must never be broken. A PR that has to break one says so in its descriptio
 
 **Known violations, to be fixed** (remove each line when a PR fixes it):
 
-- I4: remaining undelimited player text in the user turn (`aiReadGuess` sends the raw message, `celebrate` the raw name). Baseline audit R-02.
+- I4: undelimited sheet text in the user turn (`makeHint` sends the raw verse, `makeEmoji` the raw story).
 
 ## 5. Working rules
 
@@ -72,7 +75,7 @@ These must never be broken. A PR that has to break one says so in its descriptio
 ## 6. Testing
 
 1. Every behaviour change needs a test in `test/` that fails without the change.
-2. Any change to `src/ai.ts` or to a prompt needs an eval run, once evals exist, with the results in the PR.
+2. Any change to `src/ai.ts` or to a prompt needs a live eval run (`npm run eval:golden`) with the results in the PR. Raise `PROMPT_VERSION` when a prompt changes.
 
 ## 7. Never
 

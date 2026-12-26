@@ -213,7 +213,7 @@ of the same answer. Avoid generic fragments, guesses with multiple meanings and 
 | Jonah | spent three days in the fish; fled from the call to Nineveh |
 
 The game copies these fields at posting time. Direct guesses still work without evidence.
-For unmatched guesses the interpreter receives the public riddle or emoji and the guess.
+For unmatched guesses the interpreter receives only the game and the guess, never the clue or the answer.
 The candidate must match a listed identity and the original guess must match an entire
 evidence phrase after limited normalization. Common introductions, articles, punctuation,
 some number spellings and a few synonyms are handled. Each phrase needs at least two
@@ -235,6 +235,15 @@ missed case numbers, and stops after three errors. Case numbers are one-based ac
 `test/riddle-answers.jsonl` followed by `test/semantic.jsonl`. The CLI fails on any false
 positive, API/parse error or recall below 98%. The direct baseline uses today's matcher.
 Keep synthetic descriptions and rejection examples together when extending coverage.
+
+After changing `src/ai.ts` or a prompt, also run `npm run eval:golden` with the key supplied the
+same way. It scores verse reading, both judges and hints on the made-up cases in
+`evals/golden.jsonl`. It fails if accuracy on guesses is below 98%, or on any false positive, hint
+leak or API error. Hint fallbacks (the clue's first word, used after two rejected hints) are
+reported but don't fail the run. Every AI log event carries `promptVersion`.
+
+An `ai_function` outcome of `capped` means the daily limit (`MAX_DAILY_AI_CALLS`) was reached.
+The bot also logs one `ai_cap` warning that day.
 
 For hosted metrics add a message label named `verification` from the field of the same name.
 Count wins with verification `verified` separately from direct wins. Track `ambiguous`,

@@ -28,9 +28,11 @@ These break the decision today. Remove each line when a PR fixes it.
 
 **Posted to the group unchecked:**
 
-3. `makeHint`: the AI hint is posted as written. Nothing checks that it avoids the verse's words or the book. R-07.
-4. `celebrate`: the AI cheer, built from the player-chosen display name, is posted as written. R-02.
+4. `celebrate`: the AI cheer, built from the player-chosen display name, is posted as written. The name is now sent as delimited data, but the reply is still unchecked. R-02.
 5. `makeEmoji`: only ASCII letters and digits are rejected, so letters from other scripts would pass. R-19.
+
+R-07 is resolved. `src/domain/hint-check.ts` rejects a hint with the book name, a digit or a word of the verse over
+3 letters. After one retry the bot posts the clue's first word instead.
 
 R-01 is resolved. Bible Riddle and Emoji Bible wins require a deterministic match against
 the sheet answers. For descriptive guesses, code must verify both a proposed identity against
@@ -43,5 +45,5 @@ answer list nor evidence is provided to the interpreter. The judges can still tr
   can merge. Reviewers check this against I1.
 - Unlisted descriptions that a person would accept can't win
   until a deterministic way to accept them exists, or a reviewed exception is recorded in a new ADR.
-- Removing exceptions 3–5 is migration work. TODO(owner): choose the phase or PR for each.
-- Changes to `src/ai.ts` or prompts also need eval runs once evals exist (AGENTS.md Testing 2).
+- Removing exceptions 4–5 is migration work. TODO(owner): choose the phase or PR for each.
+- Changes to `src/ai.ts` or prompts also need a live eval run (AGENTS.md Testing 2).

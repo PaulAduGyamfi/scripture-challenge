@@ -10,6 +10,7 @@ import {
   startsVerse,
   quotesVerse,
 } from "./domain/matching";
+import { firstWordHint } from "./domain/hint-check";
 import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } from "./ai";
 import { loadScriptures, loadStories, loadRiddles } from "./sheet";
 import * as state from "./state";
@@ -207,8 +208,7 @@ export async function hint({ evenIfSolved = false } = {}): Promise<string | null
   if (!s || !today) return null;
   const line =
     s.hintsGiven === 1 // AI writes the hint outside the queue
-      ? "💡 *Extra hint:* " +
-        (await makeHint(today).catch(() => `the first word is "${today.clue.split(/\s+/)[0] ?? ""}"`))
+      ? "💡 *Extra hint:* " + (await makeHint(today).catch(() => firstWordHint(today)))
       : `🔦 *Last hint:* it's in the book of 📘 *${today.book}*!`;
 
   await inOrder(async () => {

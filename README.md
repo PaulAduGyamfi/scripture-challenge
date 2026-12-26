@@ -180,6 +180,7 @@ Edit the new `.env` using [the settings example](.env.example) as a reference.
 | `GROUP_ID` | Leave blank for the first login. Set it in step 4. |
 | `ADMIN_ID` | Optional exact WhatsApp sender ID for the admin. Leave blank to disable admin commands. |
 | `AI_JUDGING` | Defaults to `on`. Set to `off` to disable the two free-text judges. |
+| `MAX_DAILY_AI_CALLS` | Most AI calls per day, default `1000`. Past it, exact answers still win, but messy references and descriptions are ignored until the next day. Hints and emoji clues still go out. A restart resets the count. |
 
 Claude can receive guesses for interpretation, player display names for cheers
 and sheet content for hints and emoji. Disabling the two judges leaves these

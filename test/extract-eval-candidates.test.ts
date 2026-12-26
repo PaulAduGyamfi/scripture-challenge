@@ -126,8 +126,8 @@ describe("extract", () => {
     expect(run([call, msg("deterministic", "x"), text])).toMatchObject({ candidates: [], unpaired: 1 });
   });
 
-  it("leaves out calls the AI never saw", () => {
-    expect(run([ai("judgeRiddleGuess", "disabled"), msg("ai_riddle", "Moses")]).candidates).toEqual([]);
+  it.each(["disabled", "capped"])("leaves out calls the AI never saw: %s", outcome => {
+    expect(run([ai("judgeRiddleGuess", outcome), msg("ai_riddle", "Moses")]).candidates).toEqual([]);
   });
 
   it("removes duplicates, old messages and marks full snippets", () => {
