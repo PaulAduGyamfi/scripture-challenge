@@ -1,5 +1,5 @@
 // What happens when someone answers correctly: points, streaks, badges and the reply.
-// These save state.json, so only handleMessage calls them, inside the inOrder queue in core.ts (I2).
+// These save state.json, so only decide() calls them, inside the inOrder queue in core.ts (I2).
 import { dayKey } from "./domain/calendar";
 import { celebrate } from "./ai";
 import { formatRef } from "./domain/matching";
@@ -35,7 +35,8 @@ const CHEERS = [
   "🙌 Eeeeiii! This one is sozzled in the Word!! 📖🔥",
 ];
 
-async function cheer(name: string, ref: string): Promise<string> {
+// Waits for the AI, so core.ts adds the cheer after leaving the queue
+export async function cheer(name: string, ref: string): Promise<string> {
   try {
     return await celebrate(name, ref);
   } catch {
@@ -43,15 +44,20 @@ async function cheer(name: string, ref: string): Promise<string> {
   }
 }
 
+export interface Win {
+  reply: Reply;
+  cheer: { name: string; ref: string }; // whom to cheer, on a line above the reply
+}
+
 // First correct answer to the morning puzzle
-export async function winToday(
+export function winToday(
   s: State,
   today: NonNullable<State["today"]>,
   m: Matched,
   senderId: string,
   senderName: string,
   sentAt: number
-): Promise<Reply> {
+): Win {
   const type = answerType(m);
   const minutes = Math.max(0, (sentAt - today.postedAt) / 60_000);
   const { base, bonus, points } = scoreAnswer(type, minutes, s.hintsGiven);
@@ -76,18 +82,20 @@ export async function winToday(
   state.save(s);
 
   const rank = ranked(s, "season", sentAt).findIndex(r => r.id === senderId) + 1;
-  const shout = await cheer(senderName, formatRef(today));
   return {
-    kind: "win",
-    text:
-      `${shout}\n\n🥇 ${tag(senderId)} *got it first* in ⏱️ ${formatTime(minutes)}!\n\n` +
-      `🎯 ${ANSWER_LABEL[type]}: *${base}*\n` +
-      (bonus ? `⚡ Speed bonus: *+${bonus}*\n` : "") +
-      `✨ *${plural(points, "point")}*\n\n` +
-      `${verseBlock(today)}\n\n` +
-      `📊 Season total: *${plural(p.points, "point")}* (#${rank} on the leaderboard)` +
-      newsLines(p, before),
-    mentions: [senderId],
+    reply: {
+      kind: "win",
+      text:
+        `🥇 ${tag(senderId)} *got it first* in ⏱️ ${formatTime(minutes)}!\n\n` +
+        `🎯 ${ANSWER_LABEL[type]}: *${base}*\n` +
+        (bonus ? `⚡ Speed bonus: *+${bonus}*\n` : "") +
+        `✨ *${plural(points, "point")}*\n\n` +
+        `${verseBlock(today)}\n\n` +
+        `📊 Season total: *${plural(p.points, "point")}* (#${rank} on the leaderboard)` +
+        newsLines(p, before),
+      mentions: [senderId],
+    },
+    cheer: { name: senderName, ref: formatRef(today) },
   };
 }
 
@@ -115,14 +123,14 @@ export function onTrackAnswer(s: State, senderId: string, senderName: string, se
 }
 
 // First correct answer to the Midday Review: smaller prize, no bonus spots after it
-export async function winReview(
+export function winReview(
   s: State,
   review: Review,
   m: Matched,
   senderId: string,
   senderName: string,
   sentAt: number
-): Promise<Reply> {
+): Win {
   const type = answerType(m);
   const points = REVIEW_POINTS[type];
   const minutes = Math.max(0, (sentAt - review.verse.postedAt) / 60_000);
@@ -140,29 +148,31 @@ export async function winReview(
   review.closed = true;
   state.save(s);
 
-  const shout = await cheer(senderName, formatRef(review.verse));
   return {
-    kind: "win",
-    text:
-      `${shout}\n\n🔁 ${tag(senderId)} *won the Midday Review* in ⏱️ ${formatTime(minutes)}!\n\n` +
-      `🎯 ${ANSWER_LABEL[type]}: *${plural(points, "point")}*\n\n` +
-      `${verseBlock(review.verse)}\n\n` +
-      `📊 Season total: *${plural(p.points, "point")}*` +
-      (s.today && !s.winner && !s.revealed
-        ? "\n\n☀️ This morning's puzzle is still open!\n_Send !today to see it_"
-        : ""),
-    mentions: [senderId],
+    reply: {
+      kind: "win",
+      text:
+        `🔁 ${tag(senderId)} *won the Midday Review* in ⏱️ ${formatTime(minutes)}!\n\n` +
+        `🎯 ${ANSWER_LABEL[type]}: *${plural(points, "point")}*\n\n` +
+        `${verseBlock(review.verse)}\n\n` +
+        `📊 Season total: *${plural(p.points, "point")}*` +
+        (s.today && !s.winner && !s.revealed
+          ? "\n\n☀️ This morning's puzzle is still open!\n_Send !today to see it_"
+          : ""),
+      mentions: [senderId],
+    },
+    cheer: { name: senderName, ref: formatRef(review.verse) },
   };
 }
 
 // First correct answer to Emoji Bible
-export async function winEmoji(
+export function winEmoji(
   s: State,
   game: EmojiGame,
   senderId: string,
   senderName: string,
   sentAt: number
-): Promise<Reply> {
+): Reply {
   const minutes = Math.max(0, (sentAt - game.postedAt) / 60_000);
   const p = getPlayer(s, senderId, senderName, sentAt);
   const before = badgesOf(p);

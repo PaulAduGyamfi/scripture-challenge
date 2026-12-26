@@ -31,7 +31,8 @@ Each file imports only from the rows below it:
 | File | May import |
 |---|---|
 | `bot.ts`, `sim.ts` | `core.ts`, `config.ts` |
-| `core.ts` | `answers.ts`, `replies.ts`, the helpers, the outside world, `domain/` |
+| `core.ts` | `decide.ts`, `answers.ts`, `replies.ts`, the helpers, the outside world, `domain/` |
+| `decide.ts` | `answers.ts`, the helpers, `domain/` |
 | `answers.ts`, `replies.ts` | the helpers, the outside world, `domain/` |
 | helpers: `players.ts`, `format.ts`, `schedule.ts` | `state.ts` types, `domain/` |
 | outside world: `ai.ts`, `sheet.ts`, `state.ts`, `config.ts` | each other, `domain/` |
@@ -39,7 +40,7 @@ Each file imports only from the rows below it:
 
 `types.ts` can be imported by anything. No import cycles. Nothing imports `core.ts` except the entry points and the tests.
 Only `core.ts` runs the `inOrder` queue (I2). Functions elsewhere that save state, such as the
-handlers in `answers.ts`, are called only from inside it, and say so at the top of their file.
+`decide()` and the handlers in `answers.ts`, are called only from inside it, and say so at the top of their file.
 
 ## 4. Refactors don't change behaviour
 

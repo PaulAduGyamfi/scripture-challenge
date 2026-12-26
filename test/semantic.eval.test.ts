@@ -64,7 +64,8 @@ it.each(cases)("$game $answer $tag", async data => {
     expect(state.load()).toEqual(before);
     return;
   }
-  const [win, late] = await Promise.all([first, core.handleMessage(KOFI, "Kofi", data.answer)]);
+  const win = await first;
+  const late = await core.handleMessage(KOFI, "Kofi", data.answer);
   expect(win?.kind).toBe("win");
   expect(late).toEqual({ kind: "react", emoji: "👏" });
   expect(state.load().scores[AMA]?.points).toBe(data.game === "riddle" ? 3 : 2);

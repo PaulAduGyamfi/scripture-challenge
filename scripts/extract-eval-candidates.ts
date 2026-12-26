@@ -24,12 +24,14 @@ const FN_FOR_PATH = {
 
 const AiEvent = z.object({
   event: z.literal("ai_function"),
+  messageRef: z.string().optional(),
   time: z.number(),
   fn: z.enum(["aiReadGuess", "judgeRiddleGuess", "judgeStoryGuess"]),
   outcome: z.string(),
 });
 const MessageEvent = z.object({
   event: z.literal("message"),
+  messageRef: z.string().optional(),
   time: z.number(),
   latencyMs: z.number(),
   path: z.string(),
@@ -170,8 +172,9 @@ function verdictOf(ai: AiEvent, message: MessageEvent, isLast: boolean): string 
   return ai.outcome === "answer" ? "wrong" : ai.outcome;
 }
 
-// The AI events logged just before a message belong to it, because the game handles one message at
-// a time. Returns null when they don't fit the message's path, rather than guessing.
+// AI events belong to the message with the same messageRef. Older logs have none: there the game
+// handled one message at a time, so the events logged just before a message are its own.
+// Returns null when they don't fit the message's path, rather than guessing.
 function pair(message: MessageEvent, pending: AiEvent[]): AiEvent[] | null {
   const expected = FN_FOR_PATH[message.path as keyof typeof FN_FOR_PATH];
   const started = message.time - message.latencyMs;
@@ -186,14 +189,18 @@ export function extract(
 ) {
   const found = new Map<string, Candidate>();
   let unpaired = 0;
-  let pending: AiEvent[] = [];
+  let pending: AiEvent[] = []; // without a messageRef
+  const byRef = new Map<string, AiEvent[]>();
   for (const event of [...events].sort((a, b) => a.time - b.time)) {
     if (event.event === "ai_function") {
-      pending.push(event);
+      const ref = event.messageRef;
+      if (ref) byRef.set(ref, [...(byRef.get(ref) ?? []), event]);
+      else pending.push(event);
       continue;
     }
-    const before = pending;
-    pending = [];
+    const before = event.messageRef ? (byRef.get(event.messageRef) ?? []) : pending;
+    if (event.messageRef) byRef.delete(event.messageRef);
+    else pending = [];
     if (event.time < since || event.snippet === undefined) continue;
     const calls = pair(event, before);
     if (!calls) {

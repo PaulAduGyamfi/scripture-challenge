@@ -237,7 +237,7 @@ async function onMessage(msg: Message): Promise<void> {
   const contact = await msg.getContact();
   const name = contact.pushname || contact.name || "Someone";
   const sentAt = msg.timestamp * 1000; // WhatsApp's send time, in ms
-  const reply = await core.handleMessage(senderId, name, body, sentAt); // winner decided here
+  const reply = await core.handleMessage(senderId, name, body, sentAt, msg.id.id); // winner decided here
   if (!reply) return;
   if (reply.kind === "react") return react(msg, reply.emoji);
 

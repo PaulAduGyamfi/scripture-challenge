@@ -179,14 +179,14 @@ describe("taking turns", () => {
     return { answer, finish: () => finish() };
   }
 
-  it("a hint waits for an answer that was already being checked", async () => {
+  it("a hint doesn't wait for an answer that is still being checked", async () => {
     const { answer, finish } = slowAiAnswer();
-    const hint = core.hint(); // noon arrives while the AI is thinking
     await vi.waitFor(() => expect(ai.aiReadGuess).toHaveBeenCalled());
+    expect(await core.hint()).toContain("Extra hint"); // noon arrives while the AI is thinking
     finish();
     expect((await answer)?.kind).toBe("win");
-    expect(await hint).toBeNull(); // someone won first, so no hint goes out
-    expect(state.load().scores[AMA]?.points).toBe(11);
+    expect(state.load()).toMatchObject({ hintsGiven: 1, hints: [expect.any(String)] }); // neither save was lost
+    expect(state.load().scores[AMA]?.points).toBe(6); // no speed bonus once a hint is out
   });
 
   it("a new puzzle isn't overwritten by a slow answer to yesterday's", async () => {

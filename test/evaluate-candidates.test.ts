@@ -68,7 +68,9 @@ const answerCases = [
   ["the whale guy", "wrong", says("Jonah"), "wrong", null],
   ["the whale guy", "wrong", chat, "not_a_guess", "wrong reaction"],
   ["good morning all", "not_a_guess", chat, "not_a_guess", null],
-  ["good morning all", "not_a_guess", says("Moses"), "wrong", "wrong reaction"],
+  ["good morning all", "not_a_guess", says("Moses"), "not_a_guess", null], // chatter never reaches the AI
+  ["the bus is late", "not_a_guess", chat, "not_a_guess", null],
+  ["the bus is late", "not_a_guess", says("Moses"), "wrong", "wrong reaction"],
   ["noah", "wrong", chat, "win", "false win"],
   ["John 5:2", "wrong", says("Noah"), "wrong", null],
 ] as const;
@@ -94,7 +96,7 @@ describe("scoring", () => {
   });
 });
 
-// The runner repeats the order of checks in src/core.ts: this fails if they drift apart
+// The runner repeats the order of checks in src/decide.ts: this fails if they drift apart
 describe("matches the real game", () => {
   const seen = (r: core.Reply | null) => (r?.kind === "react" ? r.emoji : (r?.kind ?? null));
   const shown = (got: string) => (got === "win" ? "win" : got === "wrong" ? "🤔" : null);
@@ -199,7 +201,7 @@ describe("command line", () => {
   });
 
   it("leaves API errors out of the scores and stops after three", async () => {
-    save(...Array.from({ length: 30 }, () => riddle("good morning all", "not_a_guess")));
+    save(...Array.from({ length: 30 }, () => riddle("the bus is late", "not_a_guess")));
     create.mockRejectedValue(Object.assign(new Error("down"), { status: 500 }));
     expect(await main(["--live"])).toBe(false);
     expect(create.mock.calls.length).toBeLessThanOrEqual(6); // three, plus calls already under way

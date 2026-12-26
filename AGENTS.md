@@ -32,12 +32,13 @@ copy of the project, never in the live server's folder.
 
 - `src/bot.ts`: the WhatsApp connection, command routing, admin gating, reply pacing, cron jobs, health check and restarts.
 - `src/core.ts`: the game flow: new puzzles, `handleMessage`, hints, reveals, the three extra games, and the `inOrder` queue. Re-exports everything `bot.ts` uses.
-- `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only inside `inOrder`).
+- `src/decide.ts`: which game a message answers, and whether to ask the AI first (called only inside `inOrder`; `core.ts` asks the AI outside it).
+- `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only by `decide.ts`).
 - `src/replies.ts`: the read-only replies: `!today`, leaderboards, `!me`, `!streak`, `!schedule`, `!help`, reminders.
 - `src/players.ts`: player records, season and week resets, rankings.
 - `src/format.ts`: shared message helpers (`Post`, `Reply`, `replyTo`, tags, times, references).
 - `src/schedule.ts`: the schedule (`SCHEDULE`) and `timeOf`.
-- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story and riddle answers), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `review.ts` (which old verses can come back).
+- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story and riddle answers), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `review.ts` (which old verses can come back).
 - `src/game.ts`: re-exports `src/domain/matching.ts` for older imports.
 - `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, the `AI_JUDGING` switch.
 - `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
