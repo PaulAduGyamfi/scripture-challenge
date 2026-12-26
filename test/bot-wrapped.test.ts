@@ -23,7 +23,7 @@ vi.mock("../src/core", async () => ({
   renderCard: wa.render,
   groupRecap: () => "Group recap",
 }));
-vi.mock("node-cron", () => ({ default: { schedule: vi.fn() } }));
+vi.mock("../src/jobs", () => ({ JOBS: {} }));
 vi.mock("whatsapp-web.js", () => ({
   Client: class {
     on(event: string, callback: (msg: unknown) => void) {

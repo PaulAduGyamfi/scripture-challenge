@@ -13,7 +13,8 @@ flowchart LR
   CLI["Terminal"] <--> SIM
 
   subgraph process["Node.js process"]
-    BOT["bot.ts<br/>connection, commands,<br/>cron, health check"]
+    BOT["bot.ts<br/>connection, commands,<br/>health check"]
+    SCHED["scheduler.ts, jobs.ts<br/>due posts, once each"]
     SIM["sim.ts<br/>terminal simulator"]
     CORE["core.ts, decide.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
     GAME["domain/<br/>pure rules: matching, scoring,<br/>streaks, calendar"]
@@ -24,6 +25,8 @@ flowchart LR
   end
 
   BOT --> CORE
+  BOT --> SCHED
+  SCHED --> CORE
   SIM --> CORE
   CORE --> GAME
   CORE --> AI
@@ -44,7 +47,7 @@ flowchart LR
 
 ### Daily schedule
 
-The source of truth is `SCHEDULE` in `src/schedule.ts`; `bot.ts` runs it with node-cron in the
+The source of truth is `SCHEDULE` in `src/schedule.ts`; `src/scheduler.ts` runs it in the
 `TZ_NAME` time zone (default `America/New_York`). If you change one, change this table too.
 
 | Time | Cron | Job |
@@ -67,8 +70,11 @@ The source of truth is `SCHEDULE` in `src/schedule.ts`; `bot.ts` runs it with no
 | 8:05 PM Sundays | `5 20 * * 0` | Weekly wrap leaderboard |
 | 9:00 PM daily | `0 21 * * *` | Morning puzzle answer revealed if unsolved |
 
-node-cron doesn't catch up: a job whose minute passes while the bot is down or restarting is
-skipped. Don't deploy in the 10 minutes before a game.
+Every 30 seconds the scheduler looks for slots that are due and not yet in the `scheduled_jobs` table, so a
+post missed during a restart goes out when the bot is back: up to 2 hours late, 90 minutes for the riddle,
+30 for Emoji Bible and 5 for the reminders (`CATCH_UP_MIN`). A slot is claimed before it's sent and never
+resent ([ADR 0007](adr/0007-post-each-slot-at-most-once.md)), so a crash in the middle of a send loses that
+post. Still avoid deploying in the 10 minutes before a game.
 
 ### Trust boundaries
 
@@ -121,7 +127,7 @@ src/
   application/     use cases (newPuzzle, handleMessage, hint, reveal, the three extra games,
                    leaderboards, messages), the inOrder queue, SCHEDULE, and the port interfaces
   ai/              prompts and Claude calls, implementing the AI ports
-  infrastructure/  state.json store, Google Sheets, WhatsApp transport, cron, .env config
+  infrastructure/  state.json store, Google Sheets, WhatsApp transport, scheduler, .env config
   bot.ts           entry point: builds the ports and starts the bot
   sim.ts           entry point: builds the ports and starts the terminal simulator
 ```
@@ -133,7 +139,7 @@ src/
 | use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `decide.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
 | `ai.ts` | `ai/` |
 | `state.ts`, `sheet.ts`, `config.ts` | `infrastructure/` |
-| WhatsApp client, cron, health check in `bot.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
+| WhatsApp client and health check in `bot.ts`, `scheduler.ts`, `db.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
 
 ### Ports
 
