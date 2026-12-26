@@ -13,7 +13,7 @@ They explain *why* the code is the way it is, so nobody has to rediscover it (se
 | [0004](0004-keep-state-in-a-json-file.md) | Keep state in a JSON file for now | Superseded by 0006 | 2026-10-27 |
 | [0005](0005-lint-tooling-under-typescript-7.md) | Lint tooling under TypeScript 7 | Accepted | 2026-10-27 |
 | [0006](0006-keep-state-in-sqlite.md) | Keep state in SQLite | Accepted | 2026-12-25 |
-| [0007](0007-post-each-slot-at-most-once.md) | Post each scheduled slot at most once | Proposed | 2026-12-26 |
+| [0007](0007-post-each-slot-at-most-once.md) | Post each scheduled slot at most once | Accepted | 2026-12-26 |
 
 ## Adding one
 

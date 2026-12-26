@@ -1,6 +1,6 @@
 # 0007. Post each scheduled slot at most once
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Related:** `src/scheduler.ts`, `src/jobs.ts`, `src/db.ts`; AGENTS.md I5
 
