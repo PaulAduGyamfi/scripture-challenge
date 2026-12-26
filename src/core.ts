@@ -358,7 +358,7 @@ export function closeReview(): Promise<string | null> {
 export { renderCard } from "./wrapped-card";
 export { personalRecap, groupRecap } from "./wrapped";
 
-// Reserve before sending so a repeated cron callback cannot spam the group.
+// Reserve before sending so a repeated call cannot spam the group.
 export function monthlyAnnouncement() {
   return inOrder(async () => {
     const s = state.load();

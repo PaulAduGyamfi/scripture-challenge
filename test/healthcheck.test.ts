@@ -34,26 +34,29 @@ it.each(["ok", "offline", "timeout", "http"])("uses a bounded GET and fails open
   expect(JSON.stringify(warn.mock.calls)).not.toContain(url);
 });
 
-const jobs = new Map<string, () => void>();
+type Send = import("../src/scheduler").Options["send"];
+let scheduledSend: Send;
+const start = vi.fn();
+const listeners = new Map<string, () => void>();
 const send = vi.fn();
 const startup: string[] = [];
 beforeAll(async () => {
-  vi.doMock("node-cron", () => ({
-    default: { schedule: (time: string, job: () => void) => jobs.set(time, job) },
+  vi.doMock("../src/scheduler", () => ({
+    createScheduler: (options: { send: Send }) => {
+      scheduledSend = options.send;
+      return { start };
+    },
   }));
+  vi.doMock("../src/jobs", () => ({ JOBS: {} }));
   vi.doMock("../src/config", () => ({
     optionalEnv: (key: string) => (key === "GROUP_ID" ? "123@g.us" : undefined),
   }));
-  vi.doMock("../src/core", async () => ({
-    ...(await import("../src/schedule")),
-    newRiddle: async () => "riddle",
-    newEmojiGame: async () => "emoji",
-  }));
+  vi.doMock("../src/core", () => ({}));
   vi.doMock("../src/state", () => ({ load: () => startup.push("load state") })); // never the real saved game
   vi.doMock("whatsapp-web.js", () => ({
     LocalAuth: vi.fn(),
     Client: class {
-      on = vi.fn();
+      on = (event: string, listener: () => void) => listeners.set(event, listener);
       initialize = async () => startup.push("connect");
       sendMessage = send;
     },
@@ -68,20 +71,25 @@ it("checks the saved game before connecting to WhatsApp", () => {
   expect(startup).toEqual(["load state", "connect"]);
 });
 
+it("starts the schedule once WhatsApp is ready, and only once", () => {
+  vi.spyOn(globalThis, "setInterval").mockReturnValue(1 as never); // the health check
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  expect(start).not.toHaveBeenCalled();
+  listeners.get("ready")!();
+  listeners.get("ready")!(); // a reconnect
+  expect(start).toHaveBeenCalledOnce();
+});
+
 it.each(["riddle", "emoji"] as const)("pings only after the scheduled %s send succeeds", async slot => {
-  const { SCHEDULE } = await import("../src/schedule");
-  const run = jobs.get(SCHEDULE[slot])!;
   const url = "https://example.invalid/" + slot;
   vi.stubEnv(`HEALTHCHECK_${slot.toUpperCase()}_URL`, url);
   const get = vi.fn().mockResolvedValue(new Response(null));
   vi.stubGlobal("fetch", get);
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
   send.mockRejectedValueOnce(new Error("offline"));
-  run();
-  await vi.waitFor(() => expect(error).toHaveBeenCalled());
+  await expect(scheduledSend(slot, slot)).rejects.toThrow("offline");
   expect(get).not.toHaveBeenCalled();
   send.mockResolvedValueOnce(undefined);
-  run();
+  await scheduledSend(slot, slot);
   await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(1), { timeout: 300 });
   expect(get).toHaveBeenCalledWith(url, expect.anything());
 });

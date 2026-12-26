@@ -248,8 +248,9 @@ restarts, so check the provider's billing console for actual charges.
 ## Updating
 
 Merging to `main` runs checks. A production release requires a separate workflow
-run and approval. Pick a quiet time between scheduled posts because the bot
-cannot send a scheduled message while it restarts.
+run and approval. Pick a quiet time between scheduled posts. A post missed
+during a restart goes out when the bot is back, up to 2 hours late (less for
+some), but one interrupted while sending is not sent again.
 
 1. Open [Actions → Tests and deploy](https://github.com/PaulAduGyamfi/scripture-challenge/actions/workflows/test.yml).
 2. Choose **Run workflow**, select `main` and start the run.
@@ -347,7 +348,7 @@ evidence from that day, so add new evidence to the row as well as the sheet.
 
 | Area | Files |
 | --- | --- |
-| WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts) |
+| WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts), [scheduler.ts](src/scheduler.ts), [jobs.ts](src/jobs.ts) |
 | Game flow, scoring and replies | [core.ts](src/core.ts), [decide.ts](src/decide.ts), [answers.ts](src/answers.ts), [replies.ts](src/replies.ts) |
 | Matching, points, streaks and badges | [Domain rules](src/domain/) |
 | Claude prompts and sheet data | [ai.ts](src/ai.ts), [sheet.ts](src/sheet.ts) |

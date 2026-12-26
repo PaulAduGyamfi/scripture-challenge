@@ -30,6 +30,13 @@ export function openDb(readonly = false): Database.Database {
       CREATE TABLE IF NOT EXISTS processed_messages (
         message_id TEXT PRIMARY KEY, processed_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS scheduled_jobs (
+        job_date TEXT NOT NULL,
+        slot_type TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('running', 'done', 'failed', 'skipped')),
+        ran_at INTEGER NOT NULL,
+        PRIMARY KEY (job_date, slot_type)
+      );
     `);
     return db;
   } catch (error) {
@@ -78,27 +85,92 @@ export function readSnapshot(): unknown {
   }
 }
 
-// WhatsApp message IDs that were already handled, so a repeat after a reconnect is ignored
-const KEEP_MESSAGES_MS = 7 * 24 * 60 * 60_000;
-
-export function wasProcessed(messageId: string): boolean {
+function withDb<T>(work: (db: Database.Database) => T): T {
   const db = openDb();
   try {
-    return db.prepare("SELECT 1 FROM processed_messages WHERE message_id = ?").get(messageId) !== undefined;
+    return work(db);
   } finally {
     db.close();
   }
 }
 
+// WhatsApp message IDs that were already handled, so a repeat after a reconnect is ignored
+const KEEP_MESSAGES_MS = 7 * 24 * 60 * 60_000;
+
+export function wasProcessed(messageId: string): boolean {
+  return withDb(
+    db => db.prepare("SELECT 1 FROM processed_messages WHERE message_id = ?").get(messageId) !== undefined
+  );
+}
+
 export function markProcessed(messageId: string, now: number): void {
-  const db = openDb();
-  try {
+  withDb(db => {
     db.prepare("INSERT OR IGNORE INTO processed_messages (message_id, processed_at) VALUES (?, ?)").run(
       messageId,
       now
     );
     db.prepare("DELETE FROM processed_messages WHERE processed_at < ?").run(now - KEEP_MESSAGES_MS);
-  } finally {
-    db.close();
-  }
+  });
+}
+
+// Which scheduled posts ran on which day (scheduler.ts). A row means the slot is taken, whatever its status.
+export function claimedJobs(date: string): Set<string> {
+  return withDb(
+    db =>
+      new Set(
+        db
+          .prepare<[string], string>("SELECT slot_type FROM scheduled_jobs WHERE job_date = ?")
+          .pluck()
+          .all(date)
+      )
+  );
+}
+
+// True for exactly one caller, even with two processes: the primary key allows one row per slot and day
+export function claimJob(date: string, slot: string, now: number): boolean {
+  return withDb(
+    db =>
+      db.prepare("INSERT OR IGNORE INTO scheduled_jobs VALUES (?, ?, 'running', ?)").run(date, slot, now)
+        .changes === 1
+  );
+}
+
+export function finishJob(
+  date: string,
+  slot: string,
+  status: "done" | "failed" | "skipped",
+  now: number
+): void {
+  withDb(db =>
+    db
+      .prepare("UPDATE scheduled_jobs SET status = ?, ran_at = ? WHERE job_date = ? AND slot_type = ?")
+      .run(status, now, date, slot)
+  );
+}
+
+export function releaseJob(date: string, slot: string): void {
+  withDb(db => db.prepare("DELETE FROM scheduled_jobs WHERE job_date = ? AND slot_type = ?").run(date, slot));
+}
+
+// Jobs a crash cut short. They may have been sent, so they're closed, not retried.
+export function failInterruptedJobs(now: number): string[] {
+  return withDb(db =>
+    db
+      .prepare<[number], string>(
+        "UPDATE scheduled_jobs SET status = 'failed', ran_at = ? WHERE status = 'running' RETURNING slot_type"
+      )
+      .pluck()
+      .all(now)
+  );
+}
+
+export function hasJobs(): boolean {
+  return withDb(db => db.prepare("SELECT 1 FROM scheduled_jobs LIMIT 1").get() !== undefined);
+}
+
+export function skipJobs(date: string, slots: string[], now: number): void {
+  withDb(db => {
+    const add = db.prepare("INSERT OR IGNORE INTO scheduled_jobs VALUES (?, ?, 'skipped', ?)");
+    db.transaction(() => slots.forEach(slot => add.run(date, slot, now)))();
+  });
 }

@@ -2,8 +2,9 @@ import { pingHealthcheck } from "./healthcheck";
 import { errorKind } from "./logger";
 import { Client, MessageMedia, LocalAuth, type Message, type MessageSendOptions } from "whatsapp-web.js";
 import qrcode from "qrcode-terminal";
-import cron from "node-cron";
 import * as core from "./core";
+import { JOBS } from "./jobs";
+import { createScheduler, type Outgoing } from "./scheduler";
 import * as state from "./state";
 import { optionalEnv } from "./config";
 
@@ -19,7 +20,7 @@ try {
   throw new Error(`TZ_NAME "${TZ}" isn't a real time zone (try America/Chicago)`);
 }
 // Run the whole bot on church time, so the week and season reset at the same midnight the
-// cron jobs use. Otherwise a UTC server would reset before the Sunday 8:05 PM wrap-up.
+// schedule uses. Otherwise a UTC server would reset before the Sunday 8:05 PM wrap-up.
 process.env.TZ = TZ;
 
 state.load(); // stop here if the saved game is missing or damaged, not on the first message
@@ -45,8 +46,7 @@ let lastLateReply = 0; // for "already solved" replies
 let heldReplies: core.Post[] = []; // late / on-track replies waiting their turn
 let heldTimer: NodeJS.Timeout | null = null;
 
-// Plain text, or text with @mentions that WhatsApp should turn into tags
-type Outgoing = string | core.Post | null;
+// Plain text becomes a post without @mentions
 const asPost = (out: string | core.Post): core.Post =>
   typeof out === "string" ? { text: out, mentions: [] } : out;
 
@@ -77,8 +77,6 @@ async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" |
   await sendToGroup(text, { mentions });
   if (heartbeat) void pingHealthcheck(heartbeat);
 }
-
-const withIntro = (intro: string, p: core.Post): core.Post => ({ ...p, text: intro + p.text });
 
 // whatsapp-web.js 1.34.7 sometimes leaves msg.id._serialized empty, and then quietly skips
 // reactions and quotes. WhatsApp's ID is "fromMe_chat_id", plus "_sender" in groups, so build it.
@@ -116,6 +114,10 @@ client.on("ready", () => {
   healthTimer ??= setInterval(() => {
     void checkHealth();
   }, 2 * 60_000); // "ready" can fire again on reconnect
+  if (GROUP_ID && !schedulerStarted) {
+    schedulerStarted = true;
+    scheduler.start(); // catches up on anything missed while the bot was down
+  }
 });
 
 // WhatsApp Web sometimes reloads its page under the bot. The bot stays "online" in pm2 but every
@@ -128,12 +130,30 @@ function restartIfBrowserGone(err: unknown): void {
   }
 }
 
+const whatsappState = () => Promise.race([client.getState(), wait(30_000).then(() => "NO ANSWER")]);
+
+let schedulerStarted = false;
+const scheduler = createScheduler({
+  jobs: JOBS,
+  send: post,
+  onError: restartIfBrowserGone,
+  isConnected: async () => {
+    if (quitting) return false;
+    try {
+      return (await whatsappState()) === "CONNECTED";
+    } catch (err) {
+      restartIfBrowserGone(err);
+      return false;
+    }
+  },
+});
+
 // Every 2 minutes, so a broken bot is caught before the next scheduled post
 let unhealthyChecks = 0;
 let healthTimer: NodeJS.Timeout | null = null;
 async function checkHealth(): Promise<void> {
   try {
-    const waState = await Promise.race([client.getState(), wait(30_000).then(() => "NO ANSWER")]);
+    const waState = await whatsappState();
     if (waState === "CONNECTED") {
       unhealthyChecks = 0;
       return;
@@ -277,48 +297,6 @@ client.on("message", msg => {
     restartIfBrowserGone(err);
   });
 });
-
-const at = (time: string, job: () => Promise<void>) =>
-  cron.schedule(
-    time,
-    () => {
-      job().catch(err => {
-        console.error(`Job ${time} failed:`, errorKind(err));
-        restartIfBrowserGone(err);
-      });
-    },
-    { timezone: TZ }
-  );
-
-const { SCHEDULE: S } = core;
-at(S.puzzleSoon, async () => post(core.reminder("puzzle"))); // 10-minute heads-ups
-at(S.riddleSoon, async () => post(core.reminder("riddle")));
-at(S.reviewSoon, async () => post(core.reminder("review")));
-at(S.emojiSoon, async () => post(core.reminder("emoji")));
-at(S.backup, async () => {
-  core.backupState();
-});
-at(S.puzzle, async () => post(await core.newPuzzle(), "morning"));
-at(S.riddle, async () => post(await core.newRiddle(), "riddle")); // Bible Riddle
-at(S.closeRiddle, async () => post(await core.closeRiddle()));
-at(S.hint, async () => post(await core.hint())); // AI hint
-at(S.review, async () => post(await core.newReview(), "review")); // Midday Review
-at(S.closeReview, async () => post(await core.closeReview()));
-at(S.bookHint, async () => post(await core.hint())); // the book
-at(S.emoji, async () => post(await core.newEmojiGame(), "emoji")); // Emoji Bible
-at(S.closeEmoji, async () => post(await core.closeEmojiGame()));
-at(S.reveal, async () => post(await core.reveal()));
-at(S.weeklyWrap, async () =>
-  // after Emoji Bible closes
-  post(withIntro("*That's a wrap on the week!* Final standings:\n\n", core.leaderboard("week")))
-);
-at(S.monthlyWrapped, async () => post(await core.monthlyAnnouncement()));
-at(S.seasonFinale, async () =>
-  // Dec 31 season finale
-  post(
-    withIntro("*Season's over!* Congratulations to this year's top solvers:\n\n", core.leaderboard("season"))
-  )
-);
 
 client.initialize().catch(err => {
   console.error("Couldn't start WhatsApp:", errorKind(err));

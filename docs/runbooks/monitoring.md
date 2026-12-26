@@ -154,6 +154,13 @@ Manual commands do not. A review skipped because there are too few eligible
 verses also produces no ping. Check the group before treating a missed ping
 as a failed post. Avoid blindly reposting a puzzle.
 
+To see what the scheduler did, run this on the server. `failed` means the send failed or was cut short and
+won't be tried again; `skipped` means the game was already posted.
+
+```sh
+sqlite3 data/scripture.db "SELECT * FROM scheduled_jobs ORDER BY ran_at DESC LIMIT 10"
+```
+
 ## Litestream backup
 
 `scripts/check-litestream.sh` restores the Litestream copy to a private temporary folder, compares it
