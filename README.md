@@ -4,6 +4,11 @@ A WhatsApp Bible game for one church group. Each morning, the bot posts the firs
 letter of every word in a verse. Players race to give the reference, decode the
 words, or do both for the most points.
 
+<p align="center">
+  <img src="docs/images/scripture-challenge-preview.jpg" width="480"
+       alt="Three phone screens of the Scripture Challenge bot in a WhatsApp group: the morning letter puzzle, a winning reply with its points and badge, and the weekly leaderboard.">
+</p>
+
 > 📜 **TLIMS; ISNW**
 >
 > **Winning reply** · Psalm 23:1 — The LORD is my shepherd; I shall not want.
