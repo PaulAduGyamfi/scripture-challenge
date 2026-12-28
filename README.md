@@ -348,7 +348,7 @@ evidence from that day, so add new evidence to the row as well as the sheet.
 
 | Area | Files |
 | --- | --- |
-| WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [schedule.ts](src/schedule.ts), [scheduler.ts](src/scheduler.ts), [jobs.ts](src/jobs.ts) |
+| WhatsApp, commands and schedule | [bot.ts](src/bot.ts), [transport/](src/transport/), [schedule.ts](src/schedule.ts), [scheduler.ts](src/scheduler.ts), [jobs.ts](src/jobs.ts) |
 | Game flow, scoring and replies | [core.ts](src/core.ts), [decide.ts](src/decide.ts), [answers.ts](src/answers.ts), [replies.ts](src/replies.ts) |
 | Matching, points, streaks and badges | [Domain rules](src/domain/) |
 | Claude prompts and sheet data | [ai.ts](src/ai.ts), [sheet.ts](src/sheet.ts) |

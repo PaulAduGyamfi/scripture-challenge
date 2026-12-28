@@ -1,12 +1,12 @@
 import { pingHealthcheck } from "./healthcheck";
 import { errorKind } from "./logger";
-import { Client, MessageMedia, LocalAuth, type Message, type MessageSendOptions } from "whatsapp-web.js";
-import qrcode from "qrcode-terminal";
 import * as core from "./core";
 import { JOBS } from "./jobs";
 import { createScheduler, type Outgoing } from "./scheduler";
 import * as state from "./state";
 import { optionalEnv } from "./config";
+import { createPuppeteerTransport } from "./transport/puppeteer";
+import type { Image, IncomingMessage, SendOptions, TransportAdapter } from "./transport/types";
 
 const GROUP_ID = optionalEnv("GROUP_ID"); // empty on the very first run
 if (GROUP_ID && !GROUP_ID.endsWith("@g.us")) throw new Error("GROUP_ID must be a WhatsApp group");
@@ -28,15 +28,12 @@ state.load(); // stop here if the saved game is missing or damaged, not on the f
 // Log unexpected errors instead of dying silently; pm2 keeps the logs
 process.on("unhandledRejection", err => console.error("Unhandled error:", errorKind(err)));
 
-const client = new Client({
-  authStrategy: new LocalAuth(), // remembers the login
-  puppeteer: { args: ["--no-sandbox"] },
-});
+const transport: TransportAdapter = createPuppeteerTransport(); // the only place that picks the library
 
 // Player IDs are for scoring and mentions only. All outbound messages go to the configured group.
-async function sendToGroup(content: string | MessageMedia, options: MessageSendOptions): Promise<void> {
+async function sendToGroup(content: string | Image, options: SendOptions): Promise<void> {
   if (!GROUP_ID) return;
-  await client.sendMessage(GROUP_ID, content, options);
+  await transport.sendMessage(GROUP_ID, content, options);
 }
 
 // ---------- Human-like pacing ----------
@@ -50,18 +47,18 @@ let heldTimer: NodeJS.Timeout | null = null;
 const asPost = (out: string | core.Post): core.Post =>
   typeof out === "string" ? { text: out, mentions: [] } : out;
 
-async function replyLikeAPerson(msg: Message, out: string | core.Post): Promise<void> {
-  const { text, mentions } = core.replyTo(msg.author ?? msg.from, out); // always tags who asked
+async function replyLikeAPerson(msg: IncomingMessage, out: string | core.Post): Promise<void> {
+  const { text, mentions } = core.replyTo(msg.senderId ?? msg.chatId, out); // always tags who asked
   try {
-    await (await msg.getChat()).sendStateTyping(); // shows "typing..." like a person
+    await msg.showTyping(); // shows "typing..." like a person
   } catch {
     // Nice to have only; WhatsApp Web updates sometimes break it
   }
   await humanPause();
-  const quoted = messageId(msg); // quotes their message, when WhatsApp gives us its ID
+  const quoted = msg.ref; // quotes their message, when WhatsApp gives us its ID
   if (quoted) {
     try {
-      await sendToGroup(text, { mentions, quotedMessageId: quoted });
+      await sendToGroup(text, { mentions, quote: quoted });
       return;
     } catch (err) {
       // the quote is nice to have; the reply is not
@@ -78,37 +75,22 @@ async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" |
   if (heartbeat) void pingHealthcheck(heartbeat);
 }
 
-// whatsapp-web.js 1.34.7 sometimes leaves msg.id._serialized empty, and then quietly skips
-// reactions and quotes. WhatsApp's ID is "fromMe_chat_id", plus "_sender" in groups, so build it.
-const idPart = (x: unknown) =>
-  typeof x === "string" ? x : (x as { _serialized?: string } | undefined)?._serialized;
-function messageId(msg: Message): string | undefined {
-  const id = msg.id as Partial<Message["id"]> & { participant?: unknown };
-  if (id._serialized) return id._serialized;
-  const chat = idPart(id.remote);
-  if (!id.id || !chat) return undefined;
-  const sender = idPart(id.participant);
-  return [String(Boolean(id.fromMe)), chat, id.id, ...(sender ? [sender] : [])].join("_");
-}
-
 // An emoji reaction instead of a message, so guesses never spam the group
-async function react(msg: Message, emoji: string): Promise<void> {
-  const id = messageId(msg);
-  if (!id) {
+async function react(msg: IncomingMessage, emoji: string): Promise<void> {
+  const { ref } = msg;
+  if (!ref) {
     console.error(`Couldn't react ${emoji}: no message ID`);
     return;
   }
   try {
-    await client.sendReaction(id, emoji);
+    await transport.react(ref, emoji);
     console.log(`Reacted ${emoji}`);
   } catch (err) {
     console.error(`Couldn't react ${emoji}:`, errorKind(err)); // nice to have only, but say why
   }
 }
 
-client.on("qr", qr => qrcode.generate(qr, { small: true }));
-
-client.on("ready", () => {
+transport.onReady(() => {
   console.log("Bot is ready");
   if (!GROUP_ID) console.log("No GROUP_ID yet. Send any message in your test group to see its ID.");
   healthTimer ??= setInterval(() => {
@@ -122,15 +104,14 @@ client.on("ready", () => {
 
 // WhatsApp Web sometimes reloads its page under the bot. The bot stays "online" in pm2 but every
 // send fails ("detached Frame"), so it's restarted instead: pm2 brings it back in about 30 seconds.
-const BROWSER_GONE = /detached Frame|Target closed|Session closed|Execution context was destroyed/i;
 function restartIfBrowserGone(err: unknown): void {
-  if (err instanceof Error && BROWSER_GONE.test(err.message)) {
+  if (transport.isGone(err)) {
     console.error("WhatsApp Web is gone, restarting:", errorKind(err));
     void quit(1);
   }
 }
 
-const whatsappState = () => Promise.race([client.getState(), wait(30_000).then(() => "NO ANSWER")]);
+const whatsappState = () => Promise.race([transport.getState(), wait(30_000).then(() => "NO ANSWER")]);
 
 let schedulerStarted = false;
 const scheduler = createScheduler({
@@ -174,7 +155,7 @@ async function quit(code: number): Promise<void> {
   quitting = true;
   const giveUp = wait(5_000).then(() => console.error("Chrome didn't close in time"));
   await Promise.race([
-    client.destroy().catch(err => console.error("Couldn't close Chrome:", errorKind(err))),
+    transport.stop().catch(err => console.error("Couldn't close Chrome:", errorKind(err))),
     giveUp,
   ]);
   process.exit(code);
@@ -189,19 +170,19 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 // If WhatsApp logs the bot out, exit so pm2 restarts it and shows a fresh QR code
-client.on("disconnected", reason => {
+transport.onDisconnected(reason => {
   console.error("Disconnected from WhatsApp:", reason);
   void quit(1);
 });
 
-async function onMessage(msg: Message): Promise<void> {
+async function onMessage(msg: IncomingMessage): Promise<void> {
   if (!GROUP_ID) {
     // first run: show group IDs as messages arrive
-    if (msg.from.endsWith("@g.us")) console.log(`Group ID: ${msg.from}  <- put this in .env as GROUP_ID`);
+    if (msg.chatId.endsWith("@g.us")) console.log(`Group ID: ${msg.chatId}  <- put this in .env as GROUP_ID`);
     return;
   }
-  if (msg.fromMe || msg.from !== GROUP_ID) return; // ignore every other chat
-  const senderId = msg.author ?? msg.from;
+  if (msg.fromMe || msg.chatId !== GROUP_ID) return; // ignore every other chat
+  const senderId = msg.senderId ?? msg.chatId;
   const body = msg.body.trim();
   if (!body) return;
 
@@ -214,15 +195,16 @@ async function onMessage(msg: Message): Promise<void> {
     if (arg === "group")
       return replyLikeAPerson(msg, core.groupRecap() ?? "No group results recorded for last month.");
     if (!/^(?:card(?: (?:now|\d{4}))?|now|\d{4})?$/.test(arg)) return replyLikeAPerson(msg, core.commands());
-    if (!msg.author) return;
-    const recap = core.personalRecap(msg.author, arg.replace(/^card ?/, ""));
+    if (!msg.senderId) return;
+    const recap = core.personalRecap(msg.senderId, arg.replace(/^card ?/, ""));
     if (!arg.startsWith("card") || !recap.card) return replyLikeAPerson(msg, recap.text);
 
     let png: string;
     try {
-      if (!client.pupBrowser) throw new Error("Browser unavailable");
-      png = await core.renderCard(client.pupBrowser, recap.card, msg, arg === "card now", {
-        page: client.pupPage,
+      const chrome = msg.cardTools?.();
+      if (!chrome) throw new Error("Browser unavailable");
+      png = await core.renderCard(chrome.browser, recap.card, chrome.source, arg === "card now", {
+        page: chrome.page,
         fallback: optionalEnv("GROUP_NAME"),
       });
     } catch {
@@ -230,9 +212,10 @@ async function onMessage(msg: Message): Promise<void> {
     }
     // Delivery may have succeeded even if the send fails. Don't post a second copy.
     await humanPause();
-    return sendToGroup(new MessageMedia("image/png", png, "Bible-Wrapped.png"), {
-      quotedMessageId: messageId(msg),
-    });
+    return sendToGroup(
+      { mimetype: "image/png", data: png, filename: "Bible-Wrapped.png" },
+      { quote: msg.ref }
+    );
   }
   if (command === "!me") return replyLikeAPerson(msg, core.myStats(senderId));
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
@@ -254,10 +237,8 @@ async function onMessage(msg: Message): Promise<void> {
     if (body === "!closeemoji") return post(await core.closeEmojiGame());
   }
 
-  const contact = await msg.getContact();
-  const name = contact.pushname || contact.name || "Someone";
-  const sentAt = msg.timestamp * 1000; // WhatsApp's send time, in ms
-  const reply = await core.handleMessage(senderId, name, body, sentAt, msg.id.id); // winner decided here
+  const name = (await msg.senderName()) || "Someone";
+  const reply = await core.handleMessage(senderId, name, body, msg.sentAt, msg.id); // winner decided here
   if (!reply) return;
   if (reply.kind === "react") return react(msg, reply.emoji);
 
@@ -291,14 +272,14 @@ function postHeldReplies(): void {
 }
 
 // One bad message must never take the bot down
-client.on("message", msg => {
+transport.onMessage(msg => {
   onMessage(msg).catch(err => {
     console.error("Error handling message:", errorKind(err));
     restartIfBrowserGone(err);
   });
 });
 
-client.initialize().catch(err => {
+transport.start().catch(err => {
   console.error("Couldn't start WhatsApp:", errorKind(err));
   void quit(1);
 });

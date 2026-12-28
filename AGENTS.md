@@ -30,7 +30,9 @@ copy of the project, never in the live server's folder.
 
 ## 3. Map
 
-- `src/bot.ts`: the WhatsApp connection, command routing, admin gating, reply pacing, health check and restarts.
+- `src/bot.ts`: wires WhatsApp to the game and the scheduler: command routing, admin gating, reply pacing, health check and restarts.
+- `src/transport/types.ts`: `TransportAdapter`, everything `bot.ts` needs from WhatsApp.
+- `src/transport/puppeteer.ts`: `TransportAdapter` through whatsapp-web.js and Chrome. The only file that runs that library.
 - `src/core.ts`: the game flow: new puzzles, `handleMessage`, hints, reveals, the three extra games, and the `inOrder` queue. Re-exports everything `bot.ts` uses.
 - `src/decide.ts`: which game a message answers, and whether to ask the AI first (called only inside `inOrder`; `core.ts` asks the AI outside it).
 - `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only by `decide.ts`).

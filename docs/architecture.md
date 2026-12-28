@@ -9,11 +9,12 @@ One Node.js process, run by pm2 on a single server. All game state is in one SQL
 
 ```mermaid
 flowchart LR
-  WA["WhatsApp group"] <-->|"messages, posts, reactions<br/>(whatsapp-web.js + Chrome)"| BOT
+  WA["WhatsApp group"] <-->|"messages, posts, reactions<br/>(whatsapp-web.js + Chrome)"| WAT
   CLI["Terminal"] <--> SIM
 
   subgraph process["Node.js process"]
-    BOT["bot.ts<br/>connection, commands,<br/>health check"]
+    WAT["transport/<br/>WhatsApp adapter"]
+    BOT["bot.ts<br/>commands, pacing,<br/>health check"]
     SCHED["scheduler.ts, jobs.ts<br/>due posts, once each"]
     SIM["sim.ts<br/>terminal simulator"]
     CORE["core.ts, decide.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
@@ -24,6 +25,7 @@ flowchart LR
     CONFIG["config.ts<br/>.env"]
   end
 
+  WAT <--> BOT
   BOT --> CORE
   BOT --> SCHED
   SCHED --> CORE
@@ -85,7 +87,7 @@ post. Still avoid deploying in the 10 minutes before a game.
   `judgeRiddleGuess` and `judgeStoryGuess`;
 - the WhatsApp display name (`pushname`, set by the player) → stored in `state.json` and sent to
   the AI in `celebrate`;
-- the message timestamp (`msg.timestamp`) → the speed bonus and Quick Draw;
+- the message timestamp (`msg.timestamp`, `sentAt` after `transport/`) → the speed bonus and Quick Draw;
 - the sender ID → admin commands when it equals `ADMIN_ID`.
 
 **Where sheet content enters.** `sheet.ts` validates the shape of each row with Zod, but the text
@@ -127,7 +129,8 @@ src/
   application/     use cases (newPuzzle, handleMessage, hint, reveal, the three extra games,
                    leaderboards, messages), the inOrder queue, SCHEDULE, and the port interfaces
   ai/              prompts and Claude calls, implementing the AI ports
-  infrastructure/  state.json store, Google Sheets, WhatsApp transport, scheduler, .env config
+  infrastructure/  state.json store, Google Sheets, scheduler, .env config
+  transport/       the WhatsApp adapter and its interface
   bot.ts           entry point: builds the ports and starts the bot
   sim.ts           entry point: builds the ports and starts the terminal simulator
 ```
@@ -139,7 +142,8 @@ src/
 | use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `decide.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
 | `ai.ts` | `ai/` |
 | `state.ts`, `sheet.ts`, `config.ts` | `infrastructure/` |
-| WhatsApp client and health check in `bot.ts`, `scheduler.ts`, `db.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
+| WhatsApp client | done: `transport/`, behind the `TransportAdapter` interface |
+| health check in `bot.ts`, `scheduler.ts`, `db.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
 
 ### Ports
 
