@@ -55,7 +55,7 @@ async function run() {
       if (r.event === "ai_request") {
         requests++;
         latency += Number(r.latencyMs);
-        cost += Number(r.estimatedCostUsd);
+        cost += Number(r.estimatedCostUsd ?? 0); // a model missing from the price table logs no cost
       }
       if (r.event === "ai_function" && r.outcome === "error") errors++;
     };

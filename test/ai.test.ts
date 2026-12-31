@@ -21,6 +21,7 @@ import {
   makeEmoji,
   judgeStoryGuess,
   judgeRiddleGuess,
+  answerQuestion,
   PROMPT_VERSION,
 } from "../src/ai";
 
@@ -394,6 +395,19 @@ describe("AI telemetry", () => {
     expect(info.mock.calls).toEqual([
       [{ ...usage, event: "ai_request", fn: "askClaude" }],
       [{ ...usage, event: "ai_function", fn: "celebrate" }],
+    ]);
+  });
+  it("logs a question's cost at the model it ran on, at both levels", async () => {
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    create.mockResolvedValueOnce({
+      content: [{ type: "text", text: '{"decline":false,"answer":"Jesus wept.","refs":["John 11:35"]}' }],
+      usage: { input_tokens: 100, output_tokens: 20 },
+    });
+    await answerQuestion("why did Jesus weep?");
+    const logged = info.mock.calls.map(([e]) => e as { fn: string; model: string; estimatedCostUsd: number });
+    expect(logged.map(e => [e.fn, e.model, e.estimatedCostUsd])).toEqual([
+      ["askClaude", "claude-sonnet-5-6", 0.0004],
+      ["answerQuestion", "claude-sonnet-5-6", 0.0004],
     ]);
   });
   it("keeps API error details private", async () => {
