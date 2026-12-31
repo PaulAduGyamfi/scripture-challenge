@@ -225,7 +225,6 @@ export function schedule(): string {
     `🌙 *${when("reveal")}*: The answer, if nobody got it`,
     "",
     `📅 *Sundays ${when("weeklyWrap")}*: Weekly standings`,
-    `📖 *1st of each month, ${when("monthlyWrapped")}*: Bible Wrapped`,
     `🏆 *Dec 31, ${when("seasonFinale")}*: Season finale`,
   ].join("\n");
 }
@@ -237,7 +236,6 @@ const COMMANDS = [
   "- *!leaderboard*: season standings",
   "- *!week*: this week's standings",
   "- *!me*: your points, streak and badges",
-  "- *!wrapped*: posts your recap in this group. Add now, card, card now, or a year. *!wrapped group* shows group highlights",
   "- *!streak*: your current streak",
   "- *!commands*: just this list",
   "- *!help*: rules, points and commands",
@@ -271,6 +269,6 @@ export function help(): string {
     "",
     "🔥 Solve days in a row to build a streak and earn badges.",
     "",
-    "📋 !today · !schedule · !leaderboard · !week · !me · !wrapped · !streak · !commands",
+    "📋 !today · !schedule · !leaderboard · !week · !me · !streak · !commands",
   ].join("\n");
 }

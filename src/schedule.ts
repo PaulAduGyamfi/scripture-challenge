@@ -18,7 +18,6 @@ export const SCHEDULE = {
   closeEmoji: "0 20 * * *",
   reveal: "0 21 * * *",
   weeklyWrap: "5 20 * * 0",
-  monthlyWrapped: "30 20 1 * *",
   seasonFinale: "0 20 31 12 *",
 } as const;
 export type Slot = keyof typeof SCHEDULE;
@@ -42,7 +41,6 @@ export const CATCH_UP_MIN: Record<Slot, number> = {
   closeEmoji: 120,
   reveal: 120,
   weeklyWrap: 120,
-  monthlyWrapped: 120,
   seasonFinale: 120,
 };
 

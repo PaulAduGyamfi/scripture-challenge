@@ -6,7 +6,7 @@ import { createScheduler, type Outgoing } from "./scheduler";
 import * as state from "./state";
 import { optionalEnv } from "./config";
 import { createPuppeteerTransport } from "./transport/puppeteer";
-import type { Image, IncomingMessage, SendOptions, TransportAdapter } from "./transport/types";
+import type { IncomingMessage, SendOptions, TransportAdapter } from "./transport/types";
 
 const GROUP_ID = optionalEnv("GROUP_ID"); // empty on the very first run
 if (GROUP_ID && !GROUP_ID.endsWith("@g.us")) throw new Error("GROUP_ID must be a WhatsApp group");
@@ -31,9 +31,9 @@ process.on("unhandledRejection", err => console.error("Unhandled error:", errorK
 const transport: TransportAdapter = createPuppeteerTransport(); // the only place that picks the library
 
 // Player IDs are for scoring and mentions only. All outbound messages go to the configured group.
-async function sendToGroup(content: string | Image, options: SendOptions): Promise<void> {
+async function sendToGroup(text: string, options: SendOptions): Promise<void> {
   if (!GROUP_ID) return;
-  await transport.sendMessage(GROUP_ID, content, options);
+  await transport.sendMessage(GROUP_ID, text, options);
 }
 
 // ---------- Human-like pacing ----------
@@ -190,33 +190,6 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
   const command = body.toLowerCase();
   if (command === "!leaderboard") return replyLikeAPerson(msg, core.leaderboard("season", senderId));
   if (command === "!week") return replyLikeAPerson(msg, core.leaderboard("week", senderId));
-  if (/^!wrapped(?:\s|$)/.test(command)) {
-    const arg = command.slice(8).trim();
-    if (arg === "group")
-      return replyLikeAPerson(msg, core.groupRecap() ?? "No group results recorded for last month.");
-    if (!/^(?:card(?: (?:now|\d{4}))?|now|\d{4})?$/.test(arg)) return replyLikeAPerson(msg, core.commands());
-    if (!msg.senderId) return;
-    const recap = core.personalRecap(msg.senderId, arg.replace(/^card ?/, ""));
-    if (!arg.startsWith("card") || !recap.card) return replyLikeAPerson(msg, recap.text);
-
-    let png: string;
-    try {
-      const chrome = msg.cardTools?.();
-      if (!chrome) throw new Error("Browser unavailable");
-      png = await core.renderCard(chrome.browser, recap.card, chrome.source, arg === "card now", {
-        page: chrome.page,
-        fallback: optionalEnv("GROUP_NAME"),
-      });
-    } catch {
-      return replyLikeAPerson(msg, "Card unavailable. Here’s your recap.\n" + recap.text);
-    }
-    // Delivery may have succeeded even if the send fails. Don't post a second copy.
-    await humanPause();
-    return sendToGroup(
-      { mimetype: "image/png", data: png, filename: "Bible-Wrapped.png" },
-      { quote: msg.ref }
-    );
-  }
   if (command === "!me") return replyLikeAPerson(msg, core.myStats(senderId));
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
   if (command === "!schedule") return replyLikeAPerson(msg, core.schedule());

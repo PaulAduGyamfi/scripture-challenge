@@ -48,7 +48,6 @@ export const JOBS: Record<Slot, Job> = {
   weeklyWrap: {
     prepare: () => withIntro("*That's a wrap on the week!* Final standings:\n\n", core.leaderboard("week")),
   },
-  monthlyWrapped: { prepare: core.monthlyAnnouncement },
   // Dec 31 season finale
   seasonFinale: {
     prepare: () =>

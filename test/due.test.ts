@@ -3,7 +3,7 @@ import { dueSlot, slotTime } from "../src/domain/due";
 import { CATCH_UP_MIN, SCHEDULE, type Slot } from "../src/schedule";
 
 const slots = Object.keys(SCHEDULE) as Slot[];
-const daily = slots.filter(s => !["weeklyWrap", "monthlyWrapped", "seasonFinale"].includes(s));
+const daily = slots.filter(s => !["weeklyWrap", "seasonFinale"].includes(s));
 const at = (month: number, day: number, hour = 23, minute = 0) =>
   new Date(2026, month - 1, day, hour, minute).getTime();
 const runsOn = (month: number, day: number) =>
@@ -20,8 +20,7 @@ describe("slotTime", () => {
   it("runs the special ones only on their days", () => {
     expect(runsOn(3, 4)).toEqual([]); // a Wednesday
     expect(runsOn(3, 8)).toEqual(["weeklyWrap"]); // a Sunday
-    expect(runsOn(4, 1)).toEqual(["monthlyWrapped"]);
-    expect(runsOn(11, 1)).toEqual(["weeklyWrap", "monthlyWrapped"]); // a Sunday the 1st
+    expect(runsOn(4, 1)).toEqual([]); // the 1st of a month is an ordinary day
     expect(runsOn(12, 31)).toEqual(["seasonFinale"]);
   });
 
