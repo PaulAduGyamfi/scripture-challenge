@@ -142,11 +142,15 @@ describe("help and commands", () => {
   it("!help only lists the extra games that are switched on", () => {
     vi.stubEnv("RIDDLES_CSV_URL", "");
     vi.stubEnv("STORIES_CSV_URL", "");
-    expect(core.help()).not.toMatch(/Bible Riddle|Emoji Bible/);
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.help()).not.toMatch(/Bible Riddle|Emoji Bible|Word Search/);
     vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/riddles.csv");
     vi.stubEnv("STORIES_CSV_URL", "https://example.test/stories.csv");
-    expect(core.help()).toContain("- 🧩 10 AM Bible Riddle: *3 pts*");
-    expect(core.help()).toContain("- 😀 7 PM Emoji Bible: *2 pts*");
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    expect(core.help()).toContain("- 🧩 10 AM Bible Riddle: *5 pts*, first right answer");
+    expect(core.help()).toContain("- 🔎 2 PM Word Search: *2 pts a word*, +2 for the last one");
+    expect(core.help()).toContain("- 😀 7 PM Emoji Bible: *4 pts*, first right answer");
+    expect(core.help()).not.toContain("Midday Review");
     vi.unstubAllEnvs();
   });
 
@@ -156,6 +160,16 @@ describe("help and commands", () => {
     for (const cmd of PLAYER_COMMANDS) expect(text).toContain(cmd);
     expect(text).not.toContain("Points");
     expect(text).not.toContain("!new");
+  });
+
+  it("lists !words only while the Word Search is switched on", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.commands()).not.toContain("!words");
+    expect(core.help()).not.toContain("!words");
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    expect(core.commands()).toContain("- *!words*: today's Word Search grid");
+    expect(core.help()).toContain("📋 !today · !words · !schedule");
+    vi.unstubAllEnvs();
   });
 });
 
@@ -269,11 +283,13 @@ describe("!schedule", () => {
   ])("reads %j as %s", (cron, time) => expect(core.timeOf(cron)).toBe(time));
 
   it("lists the day in order, with the closing times", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
     const text = core.schedule();
+    vi.unstubAllEnvs();
     const order = [
       "Morning puzzle",
       "Extra hint",
-      "Midday Review, until 5 PM",
+      "Word Search, until 5 PM",
       "Last hint",
       "The answer",
       "Weekly standings",
@@ -285,12 +301,10 @@ describe("!schedule", () => {
     expect(text).toContain("📅 *Sundays 8:05 PM*");
   });
 
-  it("marks the Midday Review as coming soon until there are enough old verses", () => {
-    expect(core.schedule()).toContain("_(starting soon)_");
-    const s = state.load();
-    s.history = Array.from({ length: 30 }, (_, i) => `Psalms ${i + 1}:1`);
-    state.save(s);
-    expect(core.schedule()).not.toContain("starting soon");
+  it("leaves the Midday Review off and the Word Search out when there's no WordSearch tab", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.schedule()).not.toMatch(/Midday Review|Word Search/);
+    vi.unstubAllEnvs();
   });
 
   it("only lists Emoji Bible when there's a Stories tab", () => {
@@ -301,19 +315,19 @@ describe("!schedule", () => {
     vi.unstubAllEnvs();
   });
 
-  it("posts a reminder 10 minutes before the puzzle, the review and Emoji Bible", () => {
+  it("posts a reminder 10 minutes before the puzzle, the Word Search and Emoji Bible", () => {
     expect(core.SCHEDULE.puzzleSoon).toBe("50 6 * * *");
-    expect(core.SCHEDULE.reviewSoon).toBe("50 13 * * *");
+    expect(core.SCHEDULE.wordSearchSoon).toBe("50 13 * * *");
     expect(core.SCHEDULE.emojiSoon).toBe("50 18 * * *");
     expect(core.reminder("puzzle")).toContain("7 AM, in 10 minutes");
   });
 
-  it("skips the review reminder while the Midday Review is still starting soon", () => {
-    expect(core.reminder("review")).toBeNull();
-    const s = state.load();
-    s.history = Array.from({ length: 30 }, (_, i) => `Psalms ${i + 1}:1`);
-    state.save(s);
-    expect(core.reminder("review")).toContain("Midday Review* starts at 2 PM");
+  it("skips the Word Search reminder when there's no WordSearch tab", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.reminder("wordsearch")).toBeNull();
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    expect(core.reminder("wordsearch")).toContain("Word Search* at 2 PM, in 10 minutes");
+    vi.unstubAllEnvs();
   });
 
   it("skips the Emoji Bible reminder when there's no Stories tab", () => {

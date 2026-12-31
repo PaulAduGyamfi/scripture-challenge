@@ -10,7 +10,7 @@ const withIntro = (intro: string, p: Post): Post => ({ ...p, text: intro + p.tex
 export const JOBS: Record<Slot, Job> = {
   puzzleSoon: { prepare: () => core.reminder("puzzle") }, // 10-minute heads-ups
   riddleSoon: { prepare: () => core.reminder("riddle") },
-  reviewSoon: { prepare: () => core.reminder("review") },
+  wordSearchSoon: { prepare: () => core.reminder("wordsearch") },
   emojiSoon: { prepare: () => core.reminder("emoji") },
   backup: {
     prepare: () => {
@@ -30,12 +30,13 @@ export const JOBS: Record<Slot, Job> = {
   },
   closeRiddle: { prepare: core.closeRiddle },
   hint: { prepare: () => core.hint() }, // AI hint
-  review: {
-    prepare: core.newReview,
-    lastPosted: () => state.load().review?.verse.postedAt,
-    heartbeat: "review",
+  wordSearch: {
+    prepare: core.newWordSearch,
+    lastPosted: () => state.load().wordSearch?.postedAt,
+    heartbeat: "wordsearch",
   },
-  closeReview: { prepare: core.closeReview },
+  closeWordSearch: { prepare: core.closeWordSearch },
+  closeReview: { prepare: core.closeReview }, // only for a review an admin started
   bookHint: { prepare: () => core.hint() }, // the book
   emoji: {
     prepare: core.newEmojiGame,

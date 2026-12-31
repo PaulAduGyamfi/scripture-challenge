@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { vi, beforeEach, afterEach } from "vitest";
 import type { Reply } from "../../src/core";
-import type { Riddle, Scripture, Story } from "../../src/types";
+import type { Riddle, Scripture, Story, WordSearchSource } from "../../src/types";
 
 // Shared by the core-*.test.ts files. Each of them mocks the sheet and the AI with these:
 //   vi.mock("../src/sheet", () => import("./helpers/core-setup").then(f => f.sheetMock));
@@ -49,6 +49,11 @@ const noah: Riddle = {
   reference: "Genesis 6-9",
 };
 const samson: Riddle = { riddle: "My strength was in my hair. Who am I?", answers: ["samson"] };
+const psalm23: WordSearchSource = {
+  theme: "The Lord is my shepherd",
+  reference: "Psalm 23",
+  words: ["SHEPHERD", "LORD", "CUP", "GRACE"],
+};
 export const fakes = {
   john,
   psalm,
@@ -57,15 +62,18 @@ export const fakes = {
   goliath,
   noah,
   samson,
+  psalm23,
   verses: [john] as Scripture[],
   stories: [] as Story[],
   riddles: [] as Riddle[],
+  wordSearches: [] as WordSearchSource[],
 };
 
 export const sheetMock = {
   loadScriptures: vi.fn(async () => fakes.verses),
   loadStories: vi.fn(async () => fakes.stories),
   loadRiddles: vi.fn(async () => fakes.riddles),
+  loadWordSearches: vi.fn(async () => fakes.wordSearches),
 };
 export const aiMock = {
   aiReadGuess: vi.fn(async () => null),
@@ -103,6 +111,7 @@ export function freshGameEachTest(): void {
     fakes.verses = [fakes.john];
     fakes.stories = [];
     fakes.riddles = [];
+    fakes.wordSearches = [];
     await core.newPuzzle();
   });
 

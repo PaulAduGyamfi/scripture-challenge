@@ -74,6 +74,19 @@ const RiddleGameSchema = z.object({
   closed: z.boolean(),
 });
 
+// The 2 PM Word Search, open until 5 PM or until every word is found
+const WordSearchSchema = z.object({
+  theme: z.string(),
+  reference: z.string().optional(),
+  grid: z.array(z.string()), // one string of letters per row
+  words: z.array(z.object({ word: z.string(), cells: z.array(z.tuple([z.number(), z.number()])) })),
+  found: z
+    .array(z.object({ word: z.string(), id: z.string(), name: z.string(), points: z.number() }))
+    .default([]), // in the order they were found
+  postedAt: z.number(),
+  closed: z.boolean(),
+});
+
 const WrappedSchema = z.object({
   since: z.string(),
   announced: z.string().optional(),
@@ -122,6 +135,8 @@ export const StateSchema = z.object({
   storiesUsed: z.array(z.string()).default([]), // Emoji Bible stories so far; reset when all used
   riddle: RiddleGameSchema.nullable().default(null),
   riddlesUsed: z.array(z.string()).default([]), // riddles so far; reset when all used
+  wordSearch: WordSearchSchema.nullable().default(null),
+  wordSearchesUsed: z.array(z.string()).default([]), // Word Search themes so far; reset when all used
   scores: z.record(z.string(), PlayerSchema),
   wrapped: WrappedSchema.optional(), // legacy games start tracking at the first new event
 });
@@ -131,6 +146,7 @@ export type Player = z.infer<typeof PlayerSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type EmojiGame = z.infer<typeof EmojiGameSchema>;
 export type RiddleGame = z.infer<typeof RiddleGameSchema>;
+export type WordSearch = z.infer<typeof WordSearchSchema>;
 
 const FILE = "state.json";
 const BACKUPS = "backups";
@@ -167,6 +183,8 @@ function emptyState(): State {
     storiesUsed: [],
     riddle: null,
     riddlesUsed: [],
+    wordSearch: null,
+    wordSearchesUsed: [],
     scores: {},
   };
 }

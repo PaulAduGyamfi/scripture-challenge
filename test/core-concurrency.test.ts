@@ -57,7 +57,7 @@ describe("a slow AI call", () => {
     expect((await core.handleMessage(KOFI, "Kofi", "Noah"))?.kind).toBe("win");
     call.finish(noah);
     expect(await waiting).toEqual({ kind: "react", emoji: "👏" });
-    expect([points(KOFI), points(AMA)]).toEqual([3, undefined]);
+    expect([points(KOFI), points(AMA)]).toEqual([5, undefined]);
   });
 
   it("can't win a riddle that was closed and revealed meanwhile", async () => {

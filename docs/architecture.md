@@ -61,9 +61,9 @@ The source of truth is `SCHEDULE` in `src/schedule.ts`; `src/scheduler.ts` runs 
 | 10:00 AM daily | `0 10 * * *` | Bible Riddle opens |
 | 12:00 PM daily | `0 12 * * *` | Bible Riddle closes (answer shown if unsolved) |
 | 12:00 PM daily | `0 12 * * *` | First hint, written by AI; the speed bonus ends |
-| 1:50 PM daily | `50 13 * * *` | Reminder: Midday Review (only once there are enough old verses) |
-| 2:00 PM daily | `0 14 * * *` | Midday Review opens |
-| 5:00 PM daily | `0 17 * * *` | Midday Review closes (answer shown if unsolved) |
+| 1:50 PM daily | `50 13 * * *` | Reminder: Word Search (only with a WordSearch tab) |
+| 2:00 PM daily | `0 14 * * *` | Word Search opens |
+| 5:00 PM daily | `0 17 * * *` | Word Search closes (unfound words shown); also closes a Midday Review an admin started |
 | 6:00 PM daily | `0 18 * * *` | Last hint: the book |
 | 6:50 PM daily | `50 18 * * *` | Reminder: Emoji Bible (only with a Stories tab) |
 | 7:00 PM daily | `0 19 * * *` | Emoji Bible opens |

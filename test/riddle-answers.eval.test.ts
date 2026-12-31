@@ -66,7 +66,7 @@ it.each(cases)("$answer ← $guess (win = $win)", async ({ answer, aliases, gues
   ]);
   expect(textOf(first)).toContain(answer);
   expect(second).toEqual({ kind: "react", emoji: "👏" });
-  expect(state.load().scores[AMA]).toMatchObject({ points: 3, riddleWins: 1 });
+  expect(state.load().scores[AMA]).toMatchObject({ points: 5, riddleWins: 1 });
   expect(state.load().scores[KOFI]).toBeUndefined();
   expect(ai.judgeRiddleGuess).not.toHaveBeenCalled();
 });

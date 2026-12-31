@@ -2,7 +2,6 @@
 // Nothing here writes state.json, so none of it needs the inOrder queue.
 import { optionalEnv } from "./config";
 import { dayKey } from "./domain/calendar";
-import { oldVerses, REVIEW_MIN_POOL } from "./domain/review";
 import {
   ANSWER_POINTS,
   EMOJI_POINTS,
@@ -12,19 +11,34 @@ import {
   REVIEW_POINTS,
   RIDDLE_POINTS,
   SPEED_BONUS,
+  LAST_WORD_BONUS,
+  WORD_POINTS,
 } from "./domain/scoring";
 import { badgesOf, streakNow } from "./domain/streaks";
-import { formatTime, fullRef, plural, puzzleOf, riddleAnswer, tag, type Post } from "./format";
+import {
+  formatTime,
+  fullRef,
+  plural,
+  puzzleOf,
+  riddleAnswer,
+  tag,
+  wordGrid,
+  wordList,
+  wordSearchTitle,
+  type Post,
+} from "./format";
 import { ranked, type Ranked } from "./players";
 import { when } from "./schedule";
 import * as state from "./state";
-import type { State } from "./state";
+import type { State, WordSearch } from "./state";
 
 // !today: the puzzle, the hints so far, and whether someone has solved it
 export function todayPuzzle(): Post {
   const s = state.load();
   const morning = morningStatus(s);
-  const extras = [riddleStatus(s), reviewStatus(s), emojiStatus(s)].filter((x): x is Post => x !== null);
+  const extras = [riddleStatus(s), reviewStatus(s), wordSearchStatus(s), emojiStatus(s)].filter(
+    (x): x is Post => x !== null
+  );
   return {
     text: [morning, ...extras].map(x => x.text).join("\n\n"),
     mentions: [morning, ...extras].flatMap(x => x.mentions),
@@ -78,6 +92,36 @@ function reviewStatus(s: State): Post | null {
     text: `${head}\n⏳ Open until ${when("closeReview")}: first correct answer wins *${plural(REVIEW_POINTS.both, "point")}*!`,
     mentions: [],
   };
+}
+
+// Today's Word Search, if one was posted today
+const todaysWordSearch = (s: State): WordSearch | null =>
+  s.wordSearch && dayKey(s.wordSearch.postedAt) === dayKey(Date.now()) ? s.wordSearch : null;
+
+function wordSearchStatus(s: State): Post | null {
+  const g = todaysWordSearch(s);
+  if (!g) return null;
+  const n = g.found.length;
+  const total = g.words.length;
+  const line =
+    n === total
+      ? `✅ All ${total} words found!`
+      : g.closed
+        ? `🌙 Closed with ${n} of ${total} found`
+        : `⏳ ${n} of ${total} found, open until ${when("closeWordSearch")}. Send *!words* to see the grid`;
+  return { text: `🔎 *Word Search*: _${g.theme}_\n${line}`, mentions: [] };
+}
+
+// !words: today's grid as it stands
+export function words(): string {
+  const g = todaysWordSearch(state.load());
+  if (!g && !hasWordSearch()) return "🔎 Word Search isn't running right now.";
+  if (!g) return `🔎 No Word Search right now. The next one starts at ${when("wordSearch")}!`;
+  const done = g.closed || g.found.length === g.words.length;
+  const footer = done
+    ? "🌙 _This one's closed._"
+    : `💬 One word per message · *+${plural(WORD_POINTS, "pt")}* each\n⏳ Until ${when("closeWordSearch")}`;
+  return [wordSearchTitle(g), "", wordGrid(g, g.closed), "", wordList(g, g.closed), "", footer].join("\n");
 }
 
 function morningStatus(s: State): Post {
@@ -185,22 +229,21 @@ export function backupState(): void {
   if (file) console.log(`Backed up scores to ${file}`);
 }
 
-// Midday Review is "starting soon" until there are enough old verses to pick from
-const reviewNotYet = () => oldVerses(state.load()).length < REVIEW_MIN_POOL;
 const hasEmojiBible = () => Boolean(optionalEnv("STORIES_CSV_URL"));
 const hasRiddles = () => Boolean(optionalEnv("RIDDLES_CSV_URL"));
+const hasWordSearch = () => Boolean(optionalEnv("WORDSEARCH_CSV_URL"));
 
 // 10 minutes before each game: a heads-up. null when that game won't run today.
-export function reminder(game: "puzzle" | "riddle" | "review" | "emoji"): string | null {
+export function reminder(game: "puzzle" | "riddle" | "wordsearch" | "emoji"): string | null {
   if (game === "puzzle")
     return `⏰ *Today's scripture* drops at ${when("puzzle")}, in 10 minutes! Get ready 📖🔥`;
   if (game === "riddle") {
     if (!hasRiddles()) return null;
     return `⏰ *Bible Riddle* at ${when("riddle")}, in 10 minutes! 🧩🤔`;
   }
-  if (game === "review") {
-    if (reviewNotYet()) return null;
-    return `⏰ *Midday Review* starts at ${when("review")}, in 10 minutes! 🔁🧠`;
+  if (game === "wordsearch") {
+    if (!hasWordSearch()) return null;
+    return `⏰ *Word Search* at ${when("wordSearch")}, in 10 minutes! 🔎🔤`;
   }
   if (!hasEmojiBible()) return null;
   return `⏰ *Emoji Bible* starts at ${when("emoji")}, in 10 minutes! 😀🎬`;
@@ -208,7 +251,6 @@ export function reminder(game: "puzzle" | "riddle" | "review" | "emoji"): string
 
 // !schedule: the whole day at a glance
 export function schedule(): string {
-  const reviewSoon = reviewNotYet();
   const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "short" })
     .formatToParts(new Date())
     .find(p => p.type === "timeZoneName")?.value;
@@ -218,8 +260,7 @@ export function schedule(): string {
     `☀️ *${when("puzzle")}*: Morning puzzle`,
     ...(hasRiddles() ? [`🧩 *${when("riddle")}*: Bible Riddle, until ${when("closeRiddle")}`] : []),
     `💡 *${when("hint")}*: Extra hint (the speed bonus ends)`,
-    `🔁 *${when("review")}*: Midday Review, until ${when("closeReview")}` +
-      (reviewSoon ? " _(starting soon)_" : ""),
+    ...(hasWordSearch() ? [`🔎 *${when("wordSearch")}*: Word Search, until ${when("closeWordSearch")}`] : []),
     `🔦 *${when("bookHint")}*: Last hint: the book`,
     ...(hasEmojiBible() ? [`😀 *${when("emoji")}*: Emoji Bible, until ${when("closeEmoji")}`] : []),
     `🌙 *${when("reveal")}*: The answer, if nobody got it`,
@@ -229,9 +270,11 @@ export function schedule(): string {
   ].join("\n");
 }
 
-// Shared by !help and !commands, so the two lists never drift apart
-const COMMANDS = [
+// Shared by !help and !commands, so the two lists never drift apart. !words only while the
+// Word Search is on (WORDSEARCH_CSV_URL set), so turning it off never advertises it.
+const COMMANDS = () => [
   "- *!today*: today's puzzles, hints, and who solved them",
+  ...(hasWordSearch() ? ["- *!words*: today's Word Search grid"] : []),
   "- *!schedule*: what happens at what time",
   "- *!leaderboard*: season standings",
   "- *!week*: this week's standings",
@@ -242,11 +285,10 @@ const COMMANDS = [
 ];
 
 export function commands(): string {
-  return ["📋 *Commands*", ...COMMANDS].join("\n");
+  return ["📋 *Commands*", ...COMMANDS()].join("\n");
 }
 
 export function help(): string {
-  const reviewNote = reviewNotYet() ? " _(starting soon)_" : "";
   return [
     "📖 *Scripture Challenge*",
     "",
@@ -262,13 +304,21 @@ export function help(): string {
     `- 👍 *+${ON_TRACK_POINTS}* for the start of the verse`,
     `- ✅ *+${LATE_POINTS}* for the next ${LATE_SPOTS} after the winner`,
     "",
-    "🎮 *More games* _(first right answer wins)_",
-    ...(hasRiddles() ? [`- 🧩 ${when("riddle")} Bible Riddle: *${RIDDLE_POINTS} pts*`] : []),
-    `- 🔁 ${when("review")} Midday Review: *${REVIEW_POINTS.both} / ${REVIEW_POINTS.reference} / ${REVIEW_POINTS.decoded} pts*${reviewNote}`,
-    ...(hasEmojiBible() ? [`- 😀 ${when("emoji")} Emoji Bible: *${EMOJI_POINTS} pts*`] : []),
+    "🎮 *More games*",
+    ...(hasRiddles()
+      ? [`- 🧩 ${when("riddle")} Bible Riddle: *${RIDDLE_POINTS} pts*, first right answer`]
+      : []),
+    ...(hasWordSearch()
+      ? [
+          `- 🔎 ${when("wordSearch")} Word Search: *${WORD_POINTS} pts a word*, +${LAST_WORD_BONUS} for the last one`,
+        ]
+      : []),
+    ...(hasEmojiBible()
+      ? [`- 😀 ${when("emoji")} Emoji Bible: *${EMOJI_POINTS} pts*, first right answer`]
+      : []),
     "",
     "🔥 Solve days in a row to build a streak and earn badges.",
     "",
-    "📋 !today · !schedule · !leaderboard · !week · !me · !streak · !commands",
+    `📋 !today ·${hasWordSearch() ? " !words ·" : ""} !schedule · !leaderboard · !week · !me · !streak · !commands`,
   ].join("\n");
 }

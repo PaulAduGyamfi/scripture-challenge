@@ -81,6 +81,7 @@ it("batches only approved values from Pino without forwarding local fields", asy
   });
   logger.warn({ event: "healthcheck", slot: "morning", status: 503, url: "private URL" });
   logger.warn({ event: "healthcheck", slot: "riddle", status: 503 });
+  logger.warn({ event: "healthcheck", slot: "wordsearch", status: 503 });
   logger.warn({ event: "healthcheck", slot: "emoji", status: 503 });
   expect(local.mock.calls.some(([line]) => String(line).includes("private hash"))).toBe(true);
   local.mockRestore();
@@ -114,6 +115,7 @@ it("batches only approved values from Pino without forwarding local fields", asy
     { event: "ai_function", dt, fn: "judgeStoryGuess", outcome: "error", error: "HTTP 401" },
     { event: "healthcheck", dt, slot: "morning", status: 503 },
     { event: "healthcheck", dt, slot: "riddle", status: 503 },
+    { event: "healthcheck", dt, slot: "wordsearch", status: 503 },
     { event: "healthcheck", dt, slot: "emoji", status: 503 },
     { event: "ai_request", dt },
     { event: "ai_function", dt, fn: "aiReadGuess", outcome: "capped" },

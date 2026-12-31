@@ -6,7 +6,7 @@ cited in PRs, e.g. "keeps I2" or "see Never 1".
 ## 1. What this is
 
 scripture-challenge is a live WhatsApp Bible game with real players: a bot posts a daily verse
-as an acronym, plus a Bible Riddle, a Midday Review and Emoji Bible, and keeps season and weekly
+as an acronym, plus a Bible Riddle, a Word Search and Emoji Bible, and keeps season and weekly
 scores in `state.json`. A mistake can corrupt their scores or spam their group, so we work in
 small, reversible steps.
 
@@ -38,17 +38,18 @@ copy of the project, never in the live server's folder.
 - `src/core.ts`: the game flow: new puzzles, `handleMessage`, hints, reveals, the three extra games, and the `inOrder` queue. Re-exports everything `bot.ts` uses.
 - `src/decide.ts`: which game a message answers, and whether to ask the AI first (called only inside `inOrder`; `core.ts` asks the AI outside it).
 - `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only by `decide.ts`).
+- `src/wordsearch.ts`: the 2 PM Word Search: what a find does (points, the one-word-per-message rule, the last-word bonus) and the posts that open and close it (`findWord` called only by `decide.ts`).
 - `src/replies.ts`: the read-only replies: `!today`, leaderboards, `!me`, `!streak`, `!schedule`, `!help`, reminders.
 - `src/players.ts`: player records, season and week resets, rankings.
 - `src/format.ts`: shared message helpers (`Post`, `Reply`, `replyTo`, tags, times, references).
 - `src/schedule.ts`: the schedule (`SCHEDULE`), how late each post may go out (`CATCH_UP_MIN`) and `timeOf`.
 - `src/scheduler.ts`: runs due posts every 30 seconds, at most once each, using the `scheduled_jobs` table (ADR 0007).
 - `src/jobs.ts`: what each schedule entry does.
-- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story answers), `riddle-matching.ts` (riddle answers), `words.ts` (synonyms, meaningful words), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back).
+- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story answers), `riddle-matching.ts` (riddle answers), `words.ts` (synonyms, meaningful words), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back), `wordsearch.ts` (building the Word Search grid, and which hidden word a message finds).
 - `src/game.ts`: re-exports `src/domain/matching.ts` for older imports.
 - `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, the `AI_JUDGING` switch.
 - `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
-- `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles), with the last good copy as fallback.
+- `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles, WordSearch), with the last good copy as fallback.
 - `src/state.ts`: the `state.json` schema (Zod), loading, atomic saving, and daily backups.
 - `src/bible.ts`: which verses a sheet `Reference` means, and what the KJV says there (`assets/kjv.json`). Never sent to the AI.
 - `src/config.ts`: reading settings from `.env`.

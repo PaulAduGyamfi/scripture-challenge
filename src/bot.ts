@@ -48,14 +48,29 @@ let heldTimer: NodeJS.Timeout | null = null;
 const asPost = (out: string | core.Post): core.Post =>
   typeof out === "string" ? { text: out, mentions: [] } : out;
 
-async function replyLikeAPerson(msg: IncomingMessage, out: string | core.Post): Promise<void> {
+// Replies go out in the order they were asked for, so a rush of Word Search finds can't arrive as
+// "3 of 8" before "2 of 8". Each reply's pause starts at once and runs alongside the others', but it
+// sends only after the reply before it, so a rush doesn't add the pauses up.
+let lastReply: Promise<void> = Promise.resolve();
+
+function replyLikeAPerson(msg: IncomingMessage, out: string | core.Post): Promise<void> {
+  // shows "typing..." like a person; nice to have only, WhatsApp Web updates sometimes break it
+  void Promise.resolve()
+    .then(() => msg.showTyping())
+    .catch(() => {});
+  const pause = humanPause(); // started now, before anything is awaited, to keep this reply's place
+  const before = lastReply;
+  const mine = (async () => {
+    await before;
+    await pause;
+    await sendReply(msg, out);
+  })();
+  lastReply = mine.catch(() => {}); // a failed reply mustn't hold up the ones after it
+  return mine;
+}
+
+async function sendReply(msg: IncomingMessage, out: string | core.Post): Promise<void> {
   const { text, mentions } = core.replyTo(msg.senderId ?? msg.chatId, out); // always tags who asked
-  try {
-    await msg.showTyping(); // shows "typing..." like a person
-  } catch {
-    // Nice to have only; WhatsApp Web updates sometimes break it
-  }
-  await humanPause();
   const quoted = msg.ref; // quotes their message, when WhatsApp gives us its ID
   if (quoted) {
     try {
@@ -69,7 +84,7 @@ async function replyLikeAPerson(msg: IncomingMessage, out: string | core.Post): 
   await sendToGroup(text, { mentions });
 }
 
-async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" | "emoji"): Promise<void> {
+async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "wordsearch" | "emoji"): Promise<void> {
   if (!out || !GROUP_ID) return;
   const { text, mentions } = asPost(out);
   await sendToGroup(text, { mentions });
@@ -195,6 +210,7 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
   if (command === "!schedule") return replyLikeAPerson(msg, core.schedule());
   if (command === "!today" || command === "!puzzle") return replyLikeAPerson(msg, core.todayPuzzle());
+  if (command === "!words") return replyLikeAPerson(msg, core.words());
   if (command === "!commands") return replyLikeAPerson(msg, core.commands());
   if (command === "!help") return replyLikeAPerson(msg, core.help());
 
@@ -205,6 +221,8 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
     if (body === "!reveal") return post(await core.reveal());
     if (body === "!review") return post(await core.newReview());
     if (body === "!closereview") return post(await core.closeReview());
+    if (body === "!wordsearch") return post(await core.newWordSearch());
+    if (body === "!closewordsearch") return post(await core.closeWordSearch());
     if (body === "!riddle") return post(await core.newRiddle());
     if (body === "!closeriddle") return post(await core.closeRiddle());
     if (body === "!emoji") return post(await core.newEmojiGame());
@@ -228,8 +246,9 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
     }
     lastLateReply = Date.now();
   }
+  const replying = replyLikeAPerson(msg, reply); // quotes the winning message; takes its place in line now
   if (reply.kind === "win") await react(msg, "🔥");
-  await replyLikeAPerson(msg, reply); // quotes the winning message
+  await replying;
 }
 
 // Everyone held back by the one-a-minute rule, in one message

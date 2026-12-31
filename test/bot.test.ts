@@ -50,6 +50,7 @@ vi.mock("../src/scheduler", () => ({
 vi.mock("../src/core", async () => ({
   replyTo: (await import("../src/format")).replyTo,
   help: () => "Help text",
+  words: () => "Words grid",
   handleMessage: wa.handleMessage,
   newPuzzle: wa.newPuzzle,
 }));
@@ -134,6 +135,12 @@ describe("replies", () => {
     });
   });
 
+  it("sends !words the Word Search grid", async () => {
+    receive("!words");
+    await settle();
+    expect(wa.sendMessage).toHaveBeenCalledExactlyOnceWith(GROUP, "@2 Words grid", expect.anything());
+  });
+
   it("replies without a quote when there is no message ID", async () => {
     receive("!help", { id: {} });
     await settle();
@@ -188,6 +195,33 @@ describe("guesses", () => {
     await settle();
     expect(wa.sendReaction).toHaveBeenCalledExactlyOnceWith("false_group_ABC", "🔥");
     expect(wa.sendMessage).toHaveBeenCalledExactlyOnceWith(GROUP, "@2 wins", expect.anything());
+  });
+
+  it("sends replies in the order the game decided them, even when an earlier pause is longer", async () => {
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.99).mockReturnValueOnce(0); // 9.9 s, then 3 s
+    wa.handleMessage
+      .mockResolvedValueOnce({ kind: "win", text: "@2 found LORD, 1 of 8", mentions: [AMA] })
+      .mockResolvedValueOnce({ kind: "win", text: "@3 found CUP, 2 of 8", mentions: ["3@lid"] });
+    receive("lord");
+    receive("cup", { author: "3@lid" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(wa.sendMessage).not.toHaveBeenCalled(); // the 2nd reply's pause is over, but it waits its turn
+    await settle();
+    expect(wa.sendMessage.mock.calls.map(([, text]) => text)).toEqual([
+      "@2 found LORD, 1 of 8",
+      "@3 found CUP, 2 of 8",
+    ]);
+  });
+
+  it("keeps replying after a reply fails to send", async () => {
+    wa.sendMessage
+      .mockRejectedValueOnce(new Error("quote failed"))
+      .mockRejectedValueOnce(new Error("send failed"));
+    receive("!help");
+    await settle();
+    receive("!help");
+    await settle();
+    expect(wa.sendMessage).toHaveBeenCalledTimes(3);
   });
 
   it("holds late and on-track replies for a minute, then posts them together", async () => {

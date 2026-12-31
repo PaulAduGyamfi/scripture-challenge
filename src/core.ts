@@ -1,8 +1,9 @@
 import { errorKind, hashSender, logger, snippet, withMessageRef } from "./logger";
+import { dayKey } from "./domain/calendar";
 import { formatRef } from "./domain/matching";
 import { firstWordHint } from "./domain/hint-check";
 import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } from "./ai";
-import { loadScriptures, loadStories, loadRiddles } from "./sheet";
+import { loadScriptures, loadStories, loadRiddles, loadWordSearches } from "./sheet";
 import * as state from "./state";
 import type { Scripture } from "./types";
 import { oldVerses, REVIEW_MIN_POOL } from "./domain/review";
@@ -12,6 +13,8 @@ import { markProcessed, wasProcessed } from "./db";
 import { decide, type Decision, type Findings, type Incoming, type Question, type Trace } from "./decide";
 import { pick, plural, puzzleOf, riddleAnswer, verseBlock, type Reply } from "./format";
 import { when } from "./schedule";
+import { buildGrid } from "./domain/wordsearch";
+import { closingPost, openingPost } from "./wordsearch";
 
 // bot.ts, sim.ts and the tests use everything through core
 export { replyTo, type Post, type Reply } from "./format";
@@ -26,6 +29,7 @@ export {
   schedule,
   commands,
   help,
+  words,
 } from "./replies";
 
 // Everything that changes state.json waits its turn here, one at a time, in order.
@@ -67,6 +71,7 @@ function pickPuzzle(all: Scripture[]): string {
   if (s.history.length === 0) s.history = s.used.slice(0, -1); // first run: start from what's been used
   s.history.push(formatRef(chosen));
   if (s.review) s.review.closed = true; // in case its closing time was missed
+  if (s.wordSearch) s.wordSearch.closed = true; // the same for yesterday's Word Search
   state.save(s);
 
   const hintLine = chosen.hint ? `\n\n💡 *Hint:* ${chosen.hint}` : "";
@@ -282,6 +287,44 @@ export function closeRiddle(): Promise<string | null> {
       (r.reference ? ` (📖 ${r.reference})` : "") +
       `\n\n_New riddle tomorrow at ${when("riddle")}!_ 🙌`
     );
+  });
+}
+
+// ---------- Word Search ----------
+// wordSearch time: a letter grid hiding words from the WordSearch tab. Returns null if there's no tab.
+export async function newWordSearch(): Promise<string | null> {
+  const sources = await loadWordSearches();
+  if (sources.length === 0) return null;
+  return inOrder(async () => {
+    const s = state.load();
+    const fresh = sources.filter(w => !s.wordSearchesUsed.includes(w.theme));
+    const startOver = fresh.length === 0; // every theme used: start over
+    const chosen = pick(startOver ? sources : fresh);
+    if (!chosen) return null;
+    const { grid, placed } = buildGrid(chosen.words);
+    if (placed.length === 0) return null;
+    const dropped = new Set(chosen.words).size - placed.length;
+    if (dropped > 0) logger.warn({ event: "wordsearch_words_dropped", dropped, placed: placed.length });
+    const { theme, reference } = chosen;
+    const game = { theme, reference, grid, words: placed, found: [], postedAt: Date.now(), closed: false };
+    s.wordSearch = game;
+    s.wordSearchesUsed = [...(startOver ? [] : s.wordSearchesUsed), theme];
+    state.save(s);
+    return openingPost(game);
+  });
+}
+
+// closeWordSearch time: closes the Word Search, showing the words nobody found
+export function closeWordSearch(): Promise<string | null> {
+  return inOrder(async () => {
+    const s = state.load();
+    const g = s.wordSearch;
+    if (!g || g.closed) return null;
+    g.closed = true;
+    state.save(s);
+    // Yesterday's game whose closing time was missed: close it quietly, never post a stale reveal
+    if (dayKey(g.postedAt) !== dayKey(Date.now())) return null;
+    return closingPost(g);
   });
 }
 

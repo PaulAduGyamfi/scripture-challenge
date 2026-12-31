@@ -106,3 +106,10 @@ export interface Riddle {
   answers: string[]; // any one of these counts as correct: ["noah", "the ark"]
   reference?: string; // "Genesis 6-9", shown with the answer
 }
+
+// One row of the WordSearch tab, for the Word Search game
+export interface WordSearchSource {
+  theme: string; // "The Lord is my shepherd", shown under the title
+  reference?: string; // "Psalm 23"
+  words: string[]; // upper case, letters only: ["SHEPHERD", "GRACE"]
+}

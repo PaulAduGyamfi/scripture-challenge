@@ -396,7 +396,7 @@ describe("in the real game", () => {
     await post("Genesis 40");
     vi.mocked(ai.judgeStoryGuess).mockResolvedValue(answer("Pharaoh's butler", "Genesis 40"));
     expect((await core.handleMessage(AMA, "Ama", "Butler in jail", SEVEN_PM + MIN))?.kind).toBe("win");
-    expect(state.load().scores[AMA]).toMatchObject({ points: 2, emojiWins: 1 });
+    expect(state.load().scores[AMA]).toMatchObject({ points: 4, emojiWins: 1 });
     const late = await core.handleMessage(KOFI, "Kofi", "the baker and the butler", SEVEN_PM + 2 * MIN);
     expect(late).toEqual({ kind: "react", emoji: "👏" });
     expect(state.load().scores[KOFI]).toBeUndefined();

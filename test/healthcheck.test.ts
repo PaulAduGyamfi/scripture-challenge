@@ -18,7 +18,7 @@ it("skips unset URLs", async () => {
 
 it.each(["ok", "offline", "timeout", "http"])("uses a bounded GET and fails open for %s", async outcome => {
   const url = "https://example.invalid/private";
-  vi.stubEnv("HEALTHCHECK_REVIEW_URL", url);
+  vi.stubEnv("HEALTHCHECK_WORDSEARCH_URL", url);
   const timeout = vi.spyOn(AbortSignal, "timeout");
   const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
   const get = vi.fn(async () => {
@@ -27,7 +27,7 @@ it.each(["ok", "offline", "timeout", "http"])("uses a bounded GET and fails open
     return new Response(null, { status: outcome === "http" ? 503 : 200 });
   });
   vi.stubGlobal("fetch", get);
-  await expect(pingHealthcheck("review")).resolves.toBeUndefined();
+  await expect(pingHealthcheck("wordsearch")).resolves.toBeUndefined();
   expect(timeout).toHaveBeenCalledWith(3000);
   expect(get).toHaveBeenCalledWith(url, { method: "GET", signal: expect.any(AbortSignal) });
   expect(warn).toHaveBeenCalledTimes(outcome === "ok" ? 0 : 1);

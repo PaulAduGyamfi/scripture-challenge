@@ -190,7 +190,7 @@ describe("one game weekend, as it plays today", () => {
     await t.says(sat(10, 5), ESI, "noah");
     await t.at(sat(12), "closeRiddle", () => core.closeRiddle());
     await t.at(sat(12), "hint (12 PM)", () => core.hint());
-    await t.at(sat(13, 50), "reminder: review", () => core.reminder("review"));
+    await t.at(sat(13, 50), "reminder: wordsearch", () => core.reminder("wordsearch"));
     await t.at(sat(14), "newReview", () => core.newReview());
     await t.says(sat(14, 30), YAW, "Psalms 101:1 Old verse number 101");
     await t.at(sat(17), "closeReview", () => core.closeReview());
@@ -215,7 +215,7 @@ describe("one game weekend, as it plays today", () => {
     await u.at(sun(10), "newRiddle", () => core.newRiddle());
     await u.at(sun(12), "closeRiddle", () => core.closeRiddle());
     await u.at(sun(12), "hint (12 PM)", () => core.hint());
-    await u.at(sun(13, 50), "reminder: review", () => core.reminder("review"));
+    await u.at(sun(13, 50), "reminder: wordsearch", () => core.reminder("wordsearch"));
     await u.at(sun(14), "newReview", () => core.newReview());
     await u.at(sun(17), "closeReview", () => core.closeReview());
     await u.at(sun(18), "hint (6 PM, the book)", () => core.hint());
