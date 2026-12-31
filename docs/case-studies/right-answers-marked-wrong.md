@@ -116,7 +116,7 @@ several people could fit, such as a name shared by two people. v3.1 tells it to 
 v3.1 showed what the AI answered on each miss, and one was our own bug. "The queen who saved the Jews" most
 likely failed because the reply listed verses from many chapters of Esther, passed a length limit set before
 the AI had to give verses, and was cut off. In a real game the player would have seen nothing. v3.2 gives replies more room,
-has the AI work out what the words mean before it decides, and turns off randomness for these judgments.
+has the AI work out what the words mean before it decides.
 
 ## 7. Lessons
 

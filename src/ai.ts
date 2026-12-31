@@ -46,8 +46,8 @@ function logAi(fn: string, start: number, usage: Usage, outcome: string, error?:
   });
 }
 
-// With a schema, the API makes the reply JSON of that shape. Those are judgments: the same guess should get the
-// same one each time, and a story told in many chapters needs room, because a reply cut short can't be read.
+// With a schema, the API makes the reply JSON of that shape. Those need more room: a story can be told in many
+// chapters, and a reply that's cut short can't be read.
 async function askClaude(
   total: Usage,
   system: string,
@@ -57,15 +57,15 @@ async function askClaude(
   const start = Date.now();
   const usage = { inputTokens: 0, outputTokens: 0 };
   try {
-    const res = await client.messages.create({
+    // Typed in one piece, so typecheck refuses a setting the API doesn't take
+    const request: Anthropic.MessageCreateParamsNonStreaming = {
       model: MODEL,
       max_tokens: schema ? 800 : 200,
       system,
       messages: [{ role: "user", content: message }],
-      ...(schema
-        ? { temperature: 0, output_config: { format: { type: "json_schema" as const, schema } } }
-        : {}),
-    });
+    };
+    if (schema) request.output_config = { format: { type: "json_schema", schema } };
+    const res = await client.messages.create(request);
     usage.inputTokens = res.usage?.input_tokens ?? 0;
     usage.outputTokens = res.usage?.output_tokens ?? 0;
     total.inputTokens += usage.inputTokens;

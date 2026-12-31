@@ -140,12 +140,21 @@ async function main(): Promise<boolean> {
   const ai = await import("../src/ai");
   const { logger } = await import("../src/logger");
   const usage: Usage = { latencies: [], cost: 0, apiErrors: 0 };
+  const reasons = new Set<string>();
   logger.info = (event: unknown) => {
-    const e = event as { event?: string; outcome?: string; latencyMs?: number; estimatedCostUsd?: number };
+    const e = event as {
+      event?: string;
+      outcome?: string;
+      latencyMs?: number;
+      estimatedCostUsd?: number;
+      error?: string;
+    };
     if (e.event !== "ai_request") return;
     usage.latencies.push(e.latencyMs ?? 0);
     usage.cost += e.estimatedCostUsd ?? 0;
-    if (e.outcome === "error") usage.apiErrors++;
+    if (e.outcome !== "error") return;
+    usage.apiErrors++;
+    reasons.add(e.error ?? "unknown");
   };
 
   const jobs = [
@@ -178,6 +187,8 @@ async function main(): Promise<boolean> {
   });
   for (const r of results.filter(({ problem }) => problem).sort((a, b) => a.id.localeCompare(b.id)))
     console.log(`  ${r.id}: ${r.problem}`);
+  if (reasons.size) console.log(`  API errors: ${[...reasons].join(", ")}`);
+  if (s.scored < s.total) console.log("  Stopped early after too many API errors, so this isn't a score");
   console.log(s.passed ? "PASS" : "FAIL");
   return s.passed;
 }

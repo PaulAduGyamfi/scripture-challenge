@@ -231,7 +231,7 @@ describe("judge reply format", () => {
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
   });
 
-  it("leaves room for a long story, always answers the same, and drops the AI's notes", async () => {
+  it("leaves room for a long story and drops the AI's notes", async () => {
     claudeSays(
       JSON.stringify({ reading: "Noah built the boat", intent: "answer", candidate: "Noah", passages: [] })
     );
@@ -240,7 +240,8 @@ describe("judge reply format", () => {
       candidate: "Noah",
       passages: [],
     });
-    expect(create.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 800, temperature: 0 });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 800 });
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("temperature"); // the API refuses it
   });
 
   it("reads the passages, dropping unknown books and verses that run backwards", async () => {
