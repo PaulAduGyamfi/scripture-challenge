@@ -23,6 +23,7 @@ describe("protect-files hook", () => {
     "data/old-2026-12-25-010211/scripture.db",
     "backups/state-2026-03-04.json",
     ".wwebjs_auth/session/Default/Cookies",
+    ".baileys_auth/creds.json",
     "scripts/deploy.sh",
     "src/../.env",
   ])("blocks %s with exit 2 and a reason", file => {
