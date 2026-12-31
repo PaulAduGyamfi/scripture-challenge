@@ -59,9 +59,12 @@ flowchart LR
 
 - **Deterministic first.** Book names, references, acronyms and listed answers are matched in
   pure code ([src/domain/](src/domain/)). Exact answers never reach the AI.
-- **Chatter filter.** A message made entirely of everyday chat ("good morning", "amen",
-  "lol") skips the AI judges ([chatter.ts](src/domain/chatter.ts)). It drops a message only
-  when every word is chat, so a real guess is never filtered. From December 22 to 30, the
+- **Chatter filter.** During a riddle or emoji game, three kinds of message skip the AI
+  judges ([chatter.ts](src/domain/chatter.ts)): one made entirely of everyday chat ("good
+  morning", "amen", "lol"), one with no letters (emoji only) and one over 140 characters.
+  A short message with any word outside the chat list still reaches the judges, so
+  "amen! the man who built the ark" is judged. Exact answers are matched before the filter
+  runs, so it never blocks those. From December 22 to 30, the
   judges made 132 calls for $0.069 in total. Up to 114 more messages in the game windows
   stopped before the AI, saving up to about $0.06. That's an upper bound: the logs count
   chatter together with other ignored messages. From December 31, chatter is logged
