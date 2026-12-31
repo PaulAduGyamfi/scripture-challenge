@@ -62,6 +62,7 @@ function supportedDescription(message: string, evidence: string[]) {
 // The part of the puzzle's passage that tells what the player described, or null if it's told elsewhere.
 // A chapter can hold several stories, so being in the same chapter isn't enough.
 function storyTold(
+  message: string,
   described: Verses[] = [],
   puzzle: Puzzle,
   passage: Passage,
@@ -87,7 +88,15 @@ function storyTold(
     const known = keyWords(answer).filter(w => passage.words.has(w) && passage.weight(w) >= 1);
     return known.length > 0 && known.every(w => story.words.has(w));
   });
-  return named || tellsAnswer ? story : null;
+  // Or the player said part of it, other than a name: "butler" for the cupbearer and the baker, if the AI only
+  // gave the verses about the butler
+  const said = keyWords(message);
+  const saidPart = puzzle.answers.some(answer =>
+    keyWords(answer).some(
+      w => said.includes(w) && story.words.has(w) && !passage.allNames.has(w) && passage.weight(w) >= 2
+    )
+  );
+  return named || tellsAnswer || saidPart ? story : null;
 }
 
 function overlaps(told: Verses, r: Passage["ranges"][number], named: boolean): boolean {
@@ -206,7 +215,7 @@ export function verifyInterpretation(
   const supported = supportedDescription(message, puzzle.evidence ?? []);
   if (accepted && supported) return "verified";
   const { passage } = puzzle;
-  const story = passage && storyTold(result.passages, puzzle, passage, accepted);
+  const story = passage && storyTold(message, result.passages, puzzle, passage, accepted);
   if (story && fitsPassage(message, puzzle, story, accepted)) return "verified";
   // The AI found the right story without knowing it, but the player's words don't prove it: no points, and no 🤔
   const found = story && (puzzle.game === "emoji" || accepted) && !namesOthers(message, passage);

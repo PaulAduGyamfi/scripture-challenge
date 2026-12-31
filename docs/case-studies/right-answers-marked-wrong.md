@@ -1,6 +1,6 @@
 # Case study: when right answers were marked wrong
 
-- **Status:** Draft. Built and tested offline. The live AI evaluation and the first real games are still to come
+- **Status:** Draft. The first live AI evaluation failed on accuracy, with no wrong wins. A second one and the first real games are still to come
 - **Date:** 31 December 2026
 - **Sources:** seven screenshots of the group chat, the code before and after (from `c76a7a6`), a code review, and offline test runs
 - **Related:** [finding a silent AI failure](ai-judge-silent-failures.md), [ADR 0002](../adr/0002-ai-proposes-deterministic-code-decides.md)
@@ -98,9 +98,19 @@ at 56 other puzzles were written, in slang, without seeing the rules.
 Only "first run" is a fair test of unseen guesses: the four wins were all wrong numbers, and were fixed after
 seeing them. With an AI that always agrees with the player, 12 of the 112 still win (36 before).
 
-**These are offline results with a simulated AI.** They show what the code allows, not how well Claude picks
+**The results above use a simulated AI.** They show what the code allows, not how well Claude picks
 the verses. About 6 in 10 right descriptions in slang still don't win. That's the price of never awarding
 points for a wrong one, and 👀 now tells most of those players they're close.
+
+### With the real AI
+
+| Prompt | Accuracy (needs 98%) | Wrong guesses that won | 95% answered within | Cost | Result |
+|---|---|---|---|---|---|
+| v3.0 | 95.7% of 138 guesses | 0 | 1.3 s | $0.12 | Fail |
+| v3.1 | Not run yet | | | | |
+
+The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
+several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
 
 ## 7. Lessons
 
@@ -120,6 +130,6 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 
 ## 9. Still needed
 
-- TODO(owner): run `npm run eval:golden` before merging, and add the accuracy, false wins and cost here
+- TODO(owner): run the live evaluation again before merging, and add the result to the table above
 - TODO(owner): after a week of games, compare 🤔, 👀 and wins from descriptions with the week before
 - TODO(owner): how players reacted, shared with permission

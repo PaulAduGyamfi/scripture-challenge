@@ -101,3 +101,9 @@ describe("pass or fail", () => {
     expect(summarize(good, 99, usage).passed).toBe(false);
   });
 });
+
+it("shows what the AI said on a miss", async () => {
+  const row = guesses.find(r => r.id === "passage-03")!;
+  const ai = { ...fakeAi(), judgeStoryGuess: vi.fn(async () => ({ intent: "ambiguous" as const })) };
+  expect((await scoreGuess(row, ai)).problem).toContain('the AI said {"intent":"ambiguous"}');
+});

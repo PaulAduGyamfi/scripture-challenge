@@ -50,11 +50,25 @@ export interface CaseResult {
 }
 
 export async function scoreGuess(row: Row, ai: Ai): Promise<CaseResult> {
-  const { got, problem } = await evaluateRow(row, ai);
+  // What the AI answered, to explain a miss. Golden rows are made up, so this is no player's text.
+  let answer: unknown;
+  const noted =
+    <A extends unknown[], R>(ask: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      const result = await ask(...args);
+      answer = result;
+      return result;
+    };
+  const { got, problem } = await evaluateRow(row, {
+    ...ai,
+    judgeRiddleGuess: noted(ai.judgeRiddleGuess),
+    judgeStoryGuess: noted(ai.judgeStoryGuess),
+  });
+  const said = answer ? `; the AI said ${JSON.stringify(answer)}` : "";
   return {
     id: row.id,
     kind: "guess",
-    problem: problem && `${problem} (expected ${row.expected}, got ${got})`,
+    problem: problem && `${problem} (expected ${row.expected}, got ${got}${said})`,
     falsePositive: problem === "false win" || problem === "wrong reference",
     negative: ["close", "wrong", "not_a_guess"].includes(row.expected),
   };

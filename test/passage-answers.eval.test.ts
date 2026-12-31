@@ -117,6 +117,8 @@ const emoji: Case[] = [
     true,
   ],
   [CUPBEARER, "Butler in jail", answer("Pharaoh's butler", "Genesis 40"), true],
+  [CUPBEARER, "Butler in jail", answer("Pharaoh's butler", "Genesis 40:9-15"), true],
+  [CUPBEARER, "Joseph in jail", answer("Joseph in prison", "Genesis 40:14-15"), false],
   [CUPBEARER, "The chef in jail", answer("Pharaoh's baker", "Genesis 40"), true],
   [
     CUPBEARER,
