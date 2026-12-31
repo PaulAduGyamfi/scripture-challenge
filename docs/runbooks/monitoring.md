@@ -241,6 +241,11 @@ some number spellings and a few synonyms are handled. Each phrase needs at least
 words after normalization. An ambiguous interpretation, disabled judge or API failure cannot award a descriptive win.
 Set `AI_JUDGING=off` to keep only direct matches.
 
+A judged guess that is right but too broad gets 👀 instead of 🤔: "Joseph" for a story in Genesis 40, or
+"sinew" for the sinew of the thigh. It earns nothing, and is logged as `close`. To let one word win, add it
+to that row's `Answers`. A message holding the whole answer among other names never gets 👀, so
+listing names can't be used to find the answer.
+
 ## Evaluating changes
 
 Run `npm run eval` offline. The CLI compares direct matches with the verifier when a simulated
@@ -266,7 +271,7 @@ An `ai_function` outcome of `capped` means the daily limit (`MAX_DAILY_AI_CALLS`
 The bot also logs one `ai_cap` warning that day.
 
 For hosted metrics add a message label named `verification` from the field of the same name.
-Count wins with verification `verified` separately from direct wins. Track `ambiguous`,
+Count wins with verification `verified` separately from direct wins. Track `close`, `ambiguous`,
 `unverified`, `wrong` and `not_a_guess` by path. Count cost from ai_request only.
 A rising unverified rate warrants reviewing coverage. These counts cannot identify actual
 false negatives without independent labels. Recreate reported misses as synthetic fixtures

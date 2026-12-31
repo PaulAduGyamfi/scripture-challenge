@@ -61,7 +61,9 @@ describe.each([
     const reply = await core.handleMessage(AMA, "Ama", message);
     expect(create).toHaveBeenCalledOnce();
     expect(state.load()).toEqual(before);
-    expect(reply).toEqual(modelReply === "wrong" ? { kind: "react", emoji: "🤔" } : null);
+    const close = message === "the prophet inside the fish"; // shares a word with the alias
+    const emoji = modelReply === "wrong" ? "🤔" : close ? "👀" : null;
+    expect(reply).toEqual(emoji && { kind: "react", emoji });
     expect((await core.handleMessage(KOFI, "Kofi", answer))?.kind).toBe("win");
     expect(create).toHaveBeenCalledOnce();
   });

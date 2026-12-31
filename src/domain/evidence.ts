@@ -1,4 +1,4 @@
-import { isAnswerAttempt } from "./answer-intent";
+import { answerPhrase, isAnswerAttempt } from "./answer-intent";
 import { isChatter } from "./chatter";
 import { namesStory } from "./matching";
 import { answersRiddle } from "./riddle-matching";
@@ -120,13 +120,36 @@ function fitsRiddle(
   });
 }
 
+// In the right area but too broad: "Joseph" for the cupbearer and the baker, "sinew" for the sinew of the thigh.
+// Never for a message that has the whole answer in it, or a list of names could be used to find it.
+function isClose(message: string, puzzle: Puzzle): boolean {
+  if (!isAnswerAttempt(message) || ASKING.test(message) || isChatter(message)) return false;
+  const { passage } = puzzle;
+  const said = keyWords(answerPhrase(message));
+  if (passage && said.some(w => isForeignName(w, passage))) return false;
+  const answers = puzzle.answers.map(text => ({ text, answer: keyWords(text) }));
+  if (answers.some(({ answer }) => answer.every(w => said.includes(w)))) return false;
+  const isName = (w: string) => passage?.names.has(w) ?? false;
+  const isTelling = (w: string) => !passage || passage.weight(w) >= 1; // not "king"
+
+  if (puzzle.game !== "riddle")
+    return said.some(w => isName(w) || answers.some(({ answer }) => answer.includes(w) && isTelling(w)));
+  // Anything else said makes a riddle guess a different thing: "dead sea" for the Red Sea
+  return answers.some(
+    ({ text, answer }) =>
+      said.every(w => answer.includes(w) || isName(w)) &&
+      said.some(w => w === mainWord(text) || (answer.includes(w) && isName(w)))
+  );
+}
+
 export function verifyInterpretation(
   message: string,
   puzzle: Puzzle,
   result: Interpretation | "not_a_guess"
 ) {
   if (result === "not_a_guess") return result;
-  if (result.intent !== "answer") return result.intent;
+  if (result.intent !== "answer")
+    return result.intent === "ambiguous" && isClose(message, puzzle) ? "close" : result.intent;
   const id = plain(result.candidate);
   if (!id) return "not_a_guess";
   const accepted =
@@ -138,5 +161,6 @@ export function verifyInterpretation(
   const { passage } = puzzle;
   if (passage && pointsToPassage(result.passages, passage) && fitsPassage(message, puzzle, passage, accepted))
     return "verified";
+  if (isClose(message, puzzle)) return "close";
   return accepted || supported ? "unverified" : "wrong";
 }

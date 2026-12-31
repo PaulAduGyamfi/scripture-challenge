@@ -75,9 +75,9 @@ function labelError(row: Row): string | null {
     return label === "not_a_guess" || verseLabel(label)
       ? null
       : 'expected must be a reference like "John 3:16", or "not_a_guess"';
-  return ["win", "wrong", "not_a_guess"].includes(label)
+  return ["win", "close", "wrong", "not_a_guess"].includes(label)
     ? null
-    : 'expected must be "win", "wrong" or "not_a_guess"';
+    : 'expected must be "win", "close", "wrong" or "not_a_guess"';
 }
 
 // Errors name the line, never its content
@@ -160,8 +160,9 @@ async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Pro
   if (got === "win") return { got, problem: label === "win" ? null : "false win" };
   if (label === "win")
     return { got, problem: namedIt ? "missed: no matching evidence" : "missed: AI didn't understand" };
-  // Players only see a difference between 🤔 and nothing
-  return { got, problem: (label === "wrong") === (got === "wrong") ? null : "wrong reaction" };
+  // Players only see 🤔, 👀 or nothing
+  const shown = (outcome: string) => (["wrong", "close"].includes(outcome) ? outcome : "nothing");
+  return { got, problem: shown(label) === shown(got) ? null : "wrong reaction" };
 }
 
 export function evaluateRow(row: Row, ai: Ai): Promise<Result> {

@@ -6,6 +6,7 @@ vi.mock("../src/ai", () => import("./helpers/core-setup").then(f => f.aiMock));
 import * as ai from "../src/ai";
 import * as core from "../src/core";
 import * as state from "../src/state";
+import { logger } from "../src/logger";
 import { chaptersOf, passageOf } from "../src/bible";
 import { verifyInterpretation, type Interpretation } from "../src/domain/evidence";
 import type { Chapter } from "../src/domain/words";
@@ -163,6 +164,48 @@ describe("the player's words have to fit the passage the AI found", () => {
   it.each(riddles)("riddle %j: %s", (...c) => expect(verify("riddle", c) === "verified").toBe(c[3]));
 });
 
+describe("👀 for a guess that's right but too broad", () => {
+  const seen = (game: "riddle" | "emoji", { answers, reference }: typeof SINEW, message: string) =>
+    verifyInterpretation(
+      message,
+      { game, answers, passage: passageOf(reference) },
+      answer("something else", "Genesis 1")
+    );
+
+  it.each([
+    ["Joseph", "close"],
+    ["Joseph dream", "close"],
+    ["The dream on famine Joseph", "close"],
+    ["the cupbearer", "close"],
+    ["Nebuchadnezzar", "wrong"],
+    ["Noah got drunk", "wrong"],
+    ["Daniel", "wrong"],
+    ["Last supper", "wrong"],
+    ["Joseph and Daniel", "wrong"], // no fishing with lists of names
+    ["Joseph, Daniel, Moses", "wrong"],
+    ["not Joseph", "wrong"],
+    ["the king", "wrong"],
+  ])("emoji: %s -> %s", (message, result) => expect(seen("emoji", CUPBEARER, message)).toBe(result));
+
+  it.each([
+    ["It's Sinew for sure", SINEW, "close"],
+    ["sinew", SINEW, "close"],
+    ["Muscle", SINEW, "wrong"],
+    ["Jacob", SINEW, "wrong"], // someone else from the same chapter
+    ["calf", CALF, "close"],
+    ["silver calf", CALF, "wrong"],
+    ["Moses and Noah", NOAH, "wrong"],
+    ["Noah, Moses, Abraham", NOAH, "wrong"],
+    ["Ham", NOAH, "wrong"],
+  ])("riddle: %s -> %s", (message, puzzle, result) => expect(seen("riddle", puzzle, message)).toBe(result));
+
+  it("also when the AI calls it ambiguous, but never when it isn't a guess", () => {
+    const puzzle = { game: "emoji" as const, answers: CUPBEARER.answers, passage: passageOf("Genesis 40") };
+    expect(verifyInterpretation("Joseph", puzzle, { intent: "ambiguous" })).toBe("close");
+    expect(verifyInterpretation("Joseph is my cousin", puzzle, "not_a_guess")).toBe("not_a_guess");
+  });
+});
+
 // Made-up descriptions, not used to write the rules, with an AI that always claims the puzzle is right.
 // Its real protection is that the AI never sees the puzzle; this measures what the code catches alone.
 const STORIES: [string, string, string[]][] = [
@@ -301,6 +344,18 @@ describe("in the real game", () => {
     const late = await core.handleMessage(KOFI, "Kofi", "the baker and the butler", SEVEN_PM + 2 * MIN);
     expect(late).toEqual({ kind: "react", emoji: "👏" });
     expect(state.load().scores[KOFI]).toBeUndefined();
+  });
+
+  it("reacts 👀 without changing the game", async () => {
+    await post("Genesis 40");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValue({ intent: "answer", candidate: "Joseph", passages: [] });
+    const before = state.load();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+    const reply = await core.handleMessage(AMA, "Ama", "Joseph", SEVEN_PM + MIN);
+    expect(reply).toEqual({ kind: "react", emoji: "👀" });
+    expect(state.load()).toEqual(before);
+    expect(info.mock.calls[0]?.[0]).toMatchObject({ verdict: "close", verification: "close" });
+    info.mockRestore();
   });
 
   it.each([undefined, "no such place"])("never wins this way with reference %j", async reference => {

@@ -46,7 +46,7 @@ the sheet. A listed answer wins without the AI. A description wins when code ver
 
 The second way relies on the AI not knowing the answer: the word check alone, with an AI that always
 claims to be right, still lets through under 5% of descriptions of other stories. So the clue, answer
-list, evidence, reference and passage must never be given to the interpreter. The judges can still trigger a 🤔 reaction. `AI_JUDGING=off` disables them.
+list, evidence, reference and passage must never be given to the interpreter. The judges can still trigger a 🤔 or 👀 reaction. `AI_JUDGING=off` disables them.
 
 ## Consequences
 

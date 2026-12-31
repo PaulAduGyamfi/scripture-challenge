@@ -56,7 +56,7 @@ export async function scoreGuess(row: Row, ai: Ai): Promise<CaseResult> {
     kind: "guess",
     problem: problem && `${problem} (expected ${row.expected}, got ${got})`,
     falsePositive: problem === "false win" || problem === "wrong reference",
-    negative: ["wrong", "not_a_guess"].includes(row.expected),
+    negative: ["close", "wrong", "not_a_guess"].includes(row.expected),
   };
 }
 

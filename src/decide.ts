@@ -121,6 +121,7 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
   // Logged apart from other ignored messages, to measure the AI calls the filter saves
   if (wordy && !judgeable && judgingOn() && [riddle, game].some(g => g && !g.closed)) trace.path = "chatter";
   let judgedWrong = false;
+  let judgedClose = false;
   for (const [about, open, finding] of [
     ["riddle", riddle, found.riddle],
     ["emoji", game, found.emoji],
@@ -151,8 +152,10 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
       trace.rejectedAiWin = true;
       return nothing;
     }
+    if (judgment === "close" && !open.closed) judgedClose = true;
     if (judgment === "wrong" && !open.closed) judgedWrong = true;
   }
+  if (judgedClose) return react("👀"); // right area, but be more specific
   if (judgedWrong) return react("🤔");
 
   // A reference the AI read counts only against the puzzles it was asked about

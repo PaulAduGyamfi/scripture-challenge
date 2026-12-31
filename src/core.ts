@@ -140,6 +140,8 @@ export async function handleMessage(
   }
 }
 
+const REACTION: Record<string, string> = { "🤔": "wrong", "👀": "close" }; // for the log; 👏 is "late"
+
 function handle(senderId: string, senderName: string, text: string, sentAt: number, messageId?: string) {
   return withMessageRef(async () => {
     const start = Date.now();
@@ -149,8 +151,7 @@ function handle(senderId: string, senderName: string, text: string, sentAt: numb
       const { reply, cheer: winner } = await answer({ senderId, senderName, text, sentAt }, trace);
       // Only now, so a crash while the AI was thinking doesn't lose the answer
       if (messageId) safely(() => markProcessed(messageId, Date.now()), undefined);
-      verdict =
-        reply?.kind === "react" ? (reply.emoji === "🤔" ? "wrong" : "late") : (reply?.kind ?? "ignored");
+      verdict = reply?.kind === "react" ? (REACTION[reply.emoji] ?? "late") : (reply?.kind ?? "ignored");
       if (!winner || !reply || !("text" in reply)) return reply;
       return { ...reply, text: `${await cheer(winner.name, winner.ref)}\n\n${reply.text}` };
     } finally {
