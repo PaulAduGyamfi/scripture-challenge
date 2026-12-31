@@ -1,12 +1,5 @@
 import { closeEnough } from "./matching";
-
-const numbers = new Map(
-  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
-    .split(" ")
-    .map((word, i) => [word, String(i)])
-);
-for (const [i, word] of ["thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"].entries())
-  numbers.set(word, String(30 + 10 * i));
+import { canonical, digits, joinWords } from "./words";
 
 // Only omit reviewed modifiers. Colours, titles, and relationships often identify the answer.
 const optional = new Set(["smooth", "wooden", "burning"]);
@@ -37,7 +30,7 @@ const owners = new Map([
 ]);
 
 function normalize(text: string): string {
-  return text
+  return joinWords(text)
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[’‘]/g, "'")
@@ -70,11 +63,11 @@ function tokens(phrase: string): string[] {
   return phrase
     .split(" ")
     .filter(w => w && !["the", "a", "an"].includes(w))
-    .map(w => numbers.get(w) ?? w);
+    .map(digits);
 }
 
 function sameWord(actual: string, expected: string): boolean {
-  if (actual === expected) return true;
+  if (canonical(actual) === canonical(expected)) return true;
   if (/\d/.test(actual + expected)) return false;
   if (actual.replace(/(.)\1{2,}/g, "$1") === expected) return true;
   if (expected.endsWith("s") && !/(ss|us|is|moses)$/.test(expected) && actual + "s" === expected) return true;
@@ -126,6 +119,10 @@ export function answersRiddle(message: string, answers: string[]): boolean {
     if (/^[a-z]( [a-z]){2,}$/.test(phrase) && phrase.replaceAll(" ", "") === full) return true;
     const expected = tokens(full);
     if (matches(guess, expected, possessive)) return true;
+    // "the thigh sinew" for "the sinew of the thigh"
+    const of = expected.indexOf("of");
+    const swapped = [...expected.slice(of + 1), ...expected.slice(0, of)];
+    if (of > 0 && guess.length === swapped.length && matches(guess, swapped, false)) return true;
     // Repeated guesses are common in chat. Compare both halves before dropping one.
     const half = guess.length / 2;
     return (

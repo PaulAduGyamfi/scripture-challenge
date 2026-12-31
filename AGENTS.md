@@ -44,12 +44,13 @@ copy of the project, never in the live server's folder.
 - `src/schedule.ts`: the schedule (`SCHEDULE`), how late each post may go out (`CATCH_UP_MIN`) and `timeOf`.
 - `src/scheduler.ts`: runs due posts every 30 seconds, at most once each, using the `scheduled_jobs` table (ADR 0007).
 - `src/jobs.ts`: what each schedule entry does.
-- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story and riddle answers), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back).
+- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story answers), `riddle-matching.ts` (riddle answers), `words.ts` (synonyms, meaningful words), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back).
 - `src/game.ts`: re-exports `src/domain/matching.ts` for older imports.
 - `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, the `AI_JUDGING` switch.
 - `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
 - `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles), with the last good copy as fallback.
 - `src/state.ts`: the `state.json` schema (Zod), loading, atomic saving, and daily backups.
+- `src/bible.ts`: which chapters a sheet `Reference` means, and the words the KJV uses there (`assets/kjv-words.json`). Never sent to the AI.
 - `src/config.ts`: reading settings from `.env`.
 - `src/types.ts`: the Bible book list and shared types.
 - `src/sim.ts`: the terminal simulator.

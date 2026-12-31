@@ -2,6 +2,7 @@
 // Those save the game, so decide() is only called inside the inOrder queue in core.ts (I2). It never
 // waits for the AI. It returns the question instead; core.ts asks it outside the queue, then calls
 // decide() again, which checks everything afresh against the game as it is by then.
+import { passageOf } from "./bible";
 import { lateAnswer, onTrackAnswer, winEmoji, winReview, winRiddle, winToday, type Win } from "./answers";
 import { dayKey } from "./domain/calendar";
 import { isChatter } from "./domain/chatter";
@@ -104,10 +105,13 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
   // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
   if (riddle && !riddle.closed && answersRiddle(text, riddle.answers))
     return { reply: winRiddle(s, riddle, senderId, senderName, sentAt) };
-  if (game && !game.closed && namesStory(text, game.answers))
+  if (game && !game.closed && namesStory(text, game.answers, passageOf(game.reference)))
     return { reply: winEmoji(s, game, senderId, senderName, sentAt) };
   for (const g of [riddle, game]) {
-    if (g?.closed && ("riddle" in g ? answersRiddle(text, g.answers) : namesStory(text, g.answers)))
+    if (
+      g?.closed &&
+      ("riddle" in g ? answersRiddle(text, g.answers) : namesStory(text, g.answers, passageOf(g.reference)))
+    )
       return g.winner ? react("👏") : nothing;
   }
 
