@@ -101,7 +101,7 @@ live data, so every score, streak and badge carried over.
 
 | Command | What it checks | Cost | When |
 | --- | --- | --- | --- |
-| `npm test` | 2,900+ tests, including the I1 safety evals (no AI output awards points unchecked) | Free | Every CI run |
+| `npm test` | 3,000+ tests, including the I1 safety evals (no AI output awards points unchecked) | Free | Every CI run |
 | `npm run eval` | The answer verifier on 579 labeled riddle and emoji guesses, with a simulated model that claims every guess is right | Free | Locally, any time |
 | `npm run eval:golden` | The live prompts on 119 made-up cases: 99 guesses and 20 hint leak checks. Fails below 98% | About $0.05 | Required for every prompt change; results go in the PR |
 
@@ -120,7 +120,7 @@ live data, so every score, streak and badge carried over.
 | Storage | One JSON file | SQLite WAL with Litestream replication and a JSON rollback |
 | JSON → SQLite migration | — | Staged mirror then cutover; `PARITY_OK` on live data, no scores or streaks lost |
 | Scheduled posts | In-memory cron; a restart during a post's minute skipped it silently | Each post recorded in SQLite and sent at most once, late if a restart delayed it |
-| Tests | 214 in 5 files | 2,938 in 78 files, 83% line coverage (December 31, 2026) |
+| Tests | 214 in 5 files | 3,040 in 84 files, 87% line coverage (December 31, 2026) |
 
 More detail: [architecture](docs/architecture.md), [ADRs](docs/adr/),
 [security](docs/security.md).
