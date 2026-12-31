@@ -13,7 +13,7 @@ words, or do both for the most points.
 >
 > **Winning reply** · Psalm 23:1 — The LORD is my shepherd; I shall not want.
 
-[Why it exists](#why-it-exists) · [How to play](#how-to-play) ·
+[Why it exists](#why-it-exists) · [Architecture](#architecture) · [How to play](#how-to-play) ·
 [Commands](#commands) · [Setup](#setup) · [Monitoring](#monitoring) ·
 [Updating](#updating) · [Backups](#backups) · [Development](#development) ·
 [Troubleshooting](#troubleshooting)
@@ -34,6 +34,96 @@ games.
 The bot has run in a church group since October 2026. An early snapshot of the
 group showed 44 people had posted, with 6–18 participants on a typical day and
 about 40 player messages per game day (112 on the busiest day).
+
+## Architecture
+
+One Node.js process on one server, managed by PM2. Real people's scores are at stake, so the
+design follows one rule: **Claude can suggest, but only deterministic code decides**
+([ADR 0002](docs/adr/0002-ai-proposes-deterministic-code-decides.md)).
+
+### Message pipeline
+
+```mermaid
+flowchart LR
+  M["Player message"] --> C{"Command?"}
+  C -->|yes| R["Read-only reply"]
+  C -->|no| D{"Direct match?<br/>reference, decoded words,<br/>sheet answers"}
+  D -->|yes| Q["inOrder queue<br/>score and save"]
+  D -->|no| F{"Everyday chat?"}
+  F -->|yes| X["Ignored, no AI call"]
+  F -->|no| A["Claude, outside the queue<br/>player text fenced"]
+  A --> V{"Deterministic check<br/>against the verse or<br/>sheet evidence"}
+  V -->|verified| Q
+  V -->|not verified| X
+```
+
+- **Deterministic first.** Book names, references, acronyms and listed answers are matched in
+  pure code ([src/domain/](src/domain/)). Exact answers never reach the AI.
+- **Chatter filter.** A message made entirely of everyday chat ("good morning", "amen",
+  "lol") skips the AI judges ([chatter.ts](src/domain/chatter.ts)). It drops a message only
+  when every word is chat, so a real guess is never filtered. From December 22 to 30, the
+  judges made 132 calls for $0.069 in total. Up to 114 more messages in the game windows
+  stopped before the AI, saving up to about $0.06. That's an upper bound: the logs count
+  chatter together with other ignored messages. From December 31, chatter is logged
+  separately, so later periods can be measured exactly.
+- **Fenced prompts.** Player messages and display names go to Claude in the user turn,
+  wrapped in `<player_message>` tags, with any such tags the player typed removed. The
+  system prompt tells Claude to treat that text as data. Sheet text in hints and emoji clues
+  isn't fenced yet ([AGENTS.md](AGENTS.md), known I4 violation).
+- **Verified output.** An AI verdict alone can't award points. A riddle or emoji win needs the
+  AI's proposed answer and the player's own words to match approved sheet evidence. AI hints
+  are checked for the book name, digits and verse words before posting, with one retry and
+  then a safe fallback ([hint-check.ts](src/domain/hint-check.ts)).
+- **Non-blocking queue.** Every read-modify-write of the game runs through one `inOrder` queue
+  in [core.ts](src/core.ts). AI calls and sheet downloads happen outside it, so a slow API
+  call doesn't hold up other players' scoring or scheduled posts.
+- **Spend ceiling.** `MAX_DAILY_AI_CALLS` caps AI calls per day. Past the cap, exact answers
+  still win.
+
+### State and scheduling
+
+- **SQLite in WAL mode** (`data/scripture.db`) is the source of truth. The database won't
+  open without WAL ([db.ts](src/db.ts), [ADR 0006](docs/adr/0006-keep-state-in-sqlite.md)).
+- **Litestream** streams the database to off-site storage, with an hourly heartbeat check
+  ([deploy/](deploy/)). Dated JSON backups and an encrypted off-site copy are also kept.
+- **JSON rollback.** Each save also writes `state.json`. `STORAGE_BACKEND=json` switches back
+  after `npm run db:parity` confirms both copies match.
+- **DB-backed scheduler.** A `scheduled_jobs` table records each post. Every slot goes out at
+  most once, and a post missed during a restart is sent late when the bot comes back
+  ([ADR 0007](docs/adr/0007-post-each-slot-at-most-once.md)).
+
+The move from JSON to SQLite was done in stages. SQLite first ran as a mirror of every JSON
+save, with a parity check (PR #68). Then it became the source of truth, with JSON kept as
+the rollback (PR #70). Before cutover, `db:parity` printed `PARITY_OK` against the
+live data, so every score, streak and badge carried over.
+
+### Evals
+
+| Command | What it checks | Cost | When |
+| --- | --- | --- | --- |
+| `npm test` | 2,900+ tests, including the I1 safety evals (no AI output awards points unchecked) | Free | Every CI run |
+| `npm run eval` | The answer verifier on 579 labeled riddle and emoji guesses, with a simulated model that claims every guess is right | Free | Locally, any time |
+| `npm run eval:golden` | The live prompts on 119 made-up cases: 99 guesses and 20 hint leak checks. Fails below 98% | About $0.05 | Required for every prompt change; results go in the PR |
+
+### Before vs. after production hardening
+
+"Before" is the [Phase 0 baseline audit](docs/migration/00-baseline-audit.md).
+
+| Area | Before | After |
+| --- | --- | --- |
+| Golden eval (live Claude) | 93.6% with 1 hint leak, old prompts, first 98 cases | 100%, 0 hint leaks, 0 false wins, in two runs at prompt v2.1 (PR #81) |
+| Wide live eval, 579 guesses | Not measured | 100%, 0 false wins, $0.19 (PR #81) |
+| AI awarding points | A `correct` verdict paid out directly, so prompt injection could win | 0 false wins in 342 non-winning cases, even when the simulated model says every guess is right |
+| AI judge calls in game windows | Every message with 3+ letters called a judge | Up to 114 skipped by deterministic filters vs 132 made, Dec 22–30: up to ~$0.06 saved |
+| AI hints | Posted unchecked | Checked for book, digits and verse words, with a fallback |
+| Slow AI calls | Inside the state queue; one slow message could stall scoring and scheduled jobs for about 45 s | Outside the queue |
+| Storage | One JSON file | SQLite WAL with Litestream replication and a JSON rollback |
+| JSON → SQLite migration | — | Staged mirror then cutover; `PARITY_OK` on live data, no scores or streaks lost |
+| Scheduled posts | In-memory cron; a restart during a post's minute skipped it silently | Each post recorded in SQLite and sent at most once, late if a restart delayed it |
+| Tests | 214 in 5 files | 2,938 in 78 files, 83% line coverage (December 31, 2026) |
+
+More detail: [architecture](docs/architecture.md), [ADRs](docs/adr/),
+[security](docs/security.md).
 
 ## How to play
 
