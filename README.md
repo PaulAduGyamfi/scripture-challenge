@@ -279,6 +279,7 @@ Edit the new `.env` using [the settings example](.env.example) as a reference.
 | `ADMIN_ID` | Optional exact WhatsApp sender ID for the admin. Leave blank to disable admin commands. |
 | `AI_JUDGING` | Defaults to `on`. Set to `off` to disable the two free-text judges. |
 | `MAX_DAILY_AI_CALLS` | Most AI calls per day, default `1000`. Past it, exact answers still win, but messy references and descriptions are ignored until the next day. Hints and emoji clues still go out. A restart resets the count. |
+| `TRANSPORT` | WhatsApp library: `puppeteer` (default, WhatsApp Web in Chrome) or `baileys` (no browser). See the [switching guide](docs/runbooks/switch-to-baileys.md) before changing it. |
 
 Claude can receive guesses for interpretation, player display names for cheers
 and sheet content for hints and emoji. Disabling the two judges leaves these
@@ -287,7 +288,8 @@ other features enabled. API usage can incur charges.
 ### 4. Link WhatsApp and select the group
 
 1. Run `npm start`. On the bot's phone, open **Linked devices → Link a device**
-   and scan the terminal QR code. The session is saved in `.wwebjs_auth/`.
+   and scan the terminal QR code. The session is saved in `.wwebjs_auth/`
+   (`.baileys_auth/` with `TRANSPORT=baileys`).
 2. Wait for `Bot is ready`. With `GROUP_ID` blank, send a message to the intended
    group and identify its `Group ID` in the terminal.
 3. Stop the foreground process with `Ctrl+C`. Set `GROUP_ID` to the complete ID,

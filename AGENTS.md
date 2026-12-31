@@ -33,6 +33,8 @@ copy of the project, never in the live server's folder.
 - `src/bot.ts`: wires WhatsApp to the game and the scheduler: command routing, admin gating, reply pacing, health check and restarts.
 - `src/transport/types.ts`: `TransportAdapter`, everything `bot.ts` needs from WhatsApp.
 - `src/transport/puppeteer.ts`: `TransportAdapter` through whatsapp-web.js and Chrome. The only file that runs that library.
+- `src/transport/baileys.ts`: `TransportAdapter` through Baileys, with no browser (`TRANSPORT=baileys`). The only file that runs that library.
+- `src/transport/index.ts`: picks the adapter from `TRANSPORT`, loading Baileys only when it's chosen.
 - `src/core.ts`: the game flow: new puzzles, `handleMessage`, hints, reveals, the three extra games, and the `inOrder` queue. Re-exports everything `bot.ts` uses.
 - `src/decide.ts`: which game a message answers, and whether to ask the AI first (called only inside `inOrder`; `core.ts` asks the AI outside it).
 - `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only by `decide.ts`).
@@ -84,7 +86,7 @@ These must never be broken. A PR that has to break one says so in its descriptio
 
 ## 7. Never
 
-1. Never read .env, state.json, data/, backups/ or .wwebjs_auth/ (`.env.example` is fine). Never deploy or ssh. Never run `npm audit fix --force`.
+1. Never read .env, state.json, data/, backups/, .wwebjs_auth/ or .baileys_auth/ (`.env.example` is fine). Never deploy or ssh. Never run `npm audit fix --force`.
 
 ## 8. Review checklist
 

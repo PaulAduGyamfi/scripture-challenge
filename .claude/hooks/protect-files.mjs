@@ -26,7 +26,8 @@ function reasonFor(rel) {
     return "data/ holds the live database; it only changes through the bot (AGENTS.md I2, I3).";
   }
   if (top === "backups") return "backups/ holds the score backups (AGENTS.md Never 1).";
-  if (top === ".wwebjs_auth") return ".wwebjs_auth/ is the bot's WhatsApp login (AGENTS.md Never 1).";
+  if (top === ".wwebjs_auth" || top === ".baileys_auth")
+    return `${top}/ is the bot's WhatsApp login (AGENTS.md Never 1).`;
   if (rel === path.join("scripts", "deploy.sh")) {
     return "scripts/deploy.sh runs on the live server; the maintainer edits it by hand (AGENTS.md Never 1).";
   }

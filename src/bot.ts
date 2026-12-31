@@ -5,7 +5,7 @@ import { JOBS } from "./jobs";
 import { createScheduler, type Outgoing } from "./scheduler";
 import * as state from "./state";
 import { optionalEnv } from "./config";
-import { createPuppeteerTransport } from "./transport/puppeteer";
+import { createTransport } from "./transport";
 import type { IncomingMessage, SendOptions, TransportAdapter } from "./transport/types";
 
 const GROUP_ID = optionalEnv("GROUP_ID"); // empty on the very first run
@@ -28,7 +28,8 @@ state.load(); // stop here if the saved game is missing or damaged, not on the f
 // Log unexpected errors instead of dying silently; pm2 keeps the logs
 process.on("unhandledRejection", err => console.error("Unhandled error:", errorKind(err)));
 
-const transport: TransportAdapter = createPuppeteerTransport(); // the only place that picks the library
+// The only place that picks the library: TRANSPORT=puppeteer (default) or baileys
+const transport: TransportAdapter = createTransport(optionalEnv("TRANSPORT"));
 
 // Player IDs are for scoring and mentions only. All outbound messages go to the configured group.
 async function sendToGroup(text: string, options: SendOptions): Promise<void> {

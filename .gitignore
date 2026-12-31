@@ -5,6 +5,7 @@ state.json
 state.json.tmp
 .wwebjs_auth
 .wwebjs_cache
+.baileys_auth
 backups
 coverage
 
