@@ -109,7 +109,8 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 | v3.0 | 95.7% of 138 guesses | 0 | 1.3 s | $0.12 | Fail |
 | v3.1 | 96.4% of 140 guesses | 0 | 1.1 s | $0.13 | Fail |
 | v3.2 | 96.4% of 140 guesses | 0 | 1.4 s | $0.15 | Fail |
-| v3.3 | Not run yet | | | | |
+| v3.3 | Not recorded | | | | |
+| v3.4, three runs | 100%, 99.3% and 99.3% of 140 guesses | 0 | Not recorded | Not recorded | Pass |
 
 The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
 several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
@@ -124,6 +125,11 @@ the reference, in the chapter before. Our code counted passages, one in and one 
 counts verses. A plain one-word guess no longer depends on the AI being sure. And the AI had a verdict called
 "ambiguous", so it used it for descriptions that could fit two people, whatever the instructions said. In v3.3
 that verdict is called "several guesses", which is what it was for.
+
+In v3.3 the AI didn't treat "Goliath's stones" as a guess at all. v3.4 tells it that a possessive naming an
+object is an answer. That example is also one of the test cases, so its pass proves little, but the runs would
+still pass without it. The prompt was changed several times using these same cases, so expect real games to
+score a little lower.
 
 ## 7. Lessons
 
@@ -143,6 +149,5 @@ that verdict is called "several guesses", which is what it was for.
 
 ## 9. Still needed
 
-- TODO(owner): run the live evaluation again before merging, and add the result to the table above
 - TODO(owner): after a week of games, compare 🤔, 👀 and wins from descriptions with the week before
 - TODO(owner): how players reacted, shared with permission
