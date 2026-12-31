@@ -104,13 +104,13 @@ type Case = [{ answers: string[]; reference: string }, string, Interpretation | 
 const emoji: Case[] = [
   [
     CUPBEARER,
-    "Joseph in prison with the king’s baker and the butler dreaming about them",
+    "Joseph locked in prison, telling the king’s butler what he dreamed",
     answer("Joseph interprets dreams in prison", "Genesis 40"),
     true,
   ],
   [
     CUPBEARER,
-    "Joseph interprets the kings cupbearer’s dreams",
+    "Joseph explained what the cupbearers dream meant",
     answer("Joseph interprets dreams", "Genesis 40"),
     true,
   ],
@@ -124,7 +124,7 @@ const emoji: Case[] = [
   ],
   [CUPBEARER, "Joseph dream", answer("Joseph's dreams", "Genesis 37"), false],
   [CUPBEARER, "Joseph dreams", answer("Joseph", "Genesis 37", "Genesis 40", "Genesis 41"), false],
-  [CUPBEARER, "Joseph and Potiphar's dream in jail", answer("Joseph in prison", "Genesis 40"), false],
+  [CUPBEARER, "Potiphar visits Joseph in prison", answer("Joseph in prison", "Genesis 40"), false],
   [CUPBEARER, "Joseph", answer("Joseph", "Genesis 40"), false],
   [CUPBEARER, "Noah got drunk", answer("Noah's drunkenness", "Genesis 9"), false],
   [CUPBEARER, "Noah got drunk", answer("Noah's drunkenness", "Genesis 40"), false],
@@ -175,7 +175,7 @@ describe("👀 for a guess that's right but too broad", () => {
   it.each([
     ["Joseph", "close"],
     ["Joseph dream", "close"],
-    ["The dream on famine Joseph", "close"],
+    ["Joseph and the hungry years", "close"],
     ["the cupbearer", "close"],
     ["Nebuchadnezzar", "wrong"],
     ["Noah got drunk", "wrong"],

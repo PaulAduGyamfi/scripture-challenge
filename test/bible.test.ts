@@ -53,7 +53,7 @@ describe("namesStory with the story's passage", () => {
     [
       cupbearer,
       "Genesis 40",
-      "Joseph interprets the king’s baker and cupbearer’s dreams while in prison and says don’t forget me and they forget him",
+      "Joseph hears the baker’s and the cupbearer’s dreams in the cell and says don’t leave me here and nobody helps him",
       true,
     ],
     [cupbearer, "Genesis 40", "the baker and the cupbearer and Moses", false],
