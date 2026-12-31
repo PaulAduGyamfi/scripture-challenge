@@ -196,6 +196,7 @@ describe("judge reply format", () => {
         schema: {
           type: "object",
           properties: {
+            reading: { type: "string" },
             intent: { type: "string", enum: ["answer", "ambiguous", "not_a_guess"] },
             candidate: { type: ["string", "null"] },
             passages: {
@@ -213,7 +214,7 @@ describe("judge reply format", () => {
               },
             },
           },
-          required: ["intent", "candidate", "passages"],
+          required: ["reading", "intent", "candidate", "passages"],
           additionalProperties: false,
         },
       },
@@ -228,6 +229,18 @@ describe("judge reply format", () => {
   ])("reads %s and drops candidate %j", async (intent, candidate) => {
     claudeSays(JSON.stringify({ intent, candidate }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
+  });
+
+  it("leaves room for a long story, always answers the same, and drops the AI's notes", async () => {
+    claudeSays(
+      JSON.stringify({ reading: "Noah built the boat", intent: "answer", candidate: "Noah", passages: [] })
+    );
+    expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({
+      intent: "answer",
+      candidate: "Noah",
+      passages: [],
+    });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 800, temperature: 0 });
   });
 
   it("reads the passages, dropping unknown books and verses that run backwards", async () => {

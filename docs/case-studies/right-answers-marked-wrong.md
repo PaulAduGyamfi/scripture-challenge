@@ -1,6 +1,6 @@
 # Case study: when right answers were marked wrong
 
-- **Status:** Draft. The first live AI evaluation failed on accuracy, with no wrong wins. A second one and the first real games are still to come
+- **Status:** Draft. Two live AI evaluations failed on accuracy, with no wrong wins. A third one and the first real games are still to come
 - **Date:** 31 December 2026
 - **Sources:** seven screenshots of the group chat, the code before and after (from `c76a7a6`), a code review, and offline test runs
 - **Related:** [finding a silent AI failure](ai-judge-silent-failures.md), [ADR 0002](../adr/0002-ai-proposes-deterministic-code-decides.md)
@@ -107,10 +107,16 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 | Prompt | Accuracy (needs 98%) | Wrong guesses that won | 95% answered within | Cost | Result |
 |---|---|---|---|---|---|
 | v3.0 | 95.7% of 138 guesses | 0 | 1.3 s | $0.12 | Fail |
-| v3.1 | Not run yet | | | | |
+| v3.1 | 96.4% of 140 guesses | 0 | 1.1 s | $0.13 | Fail |
+| v3.2 | Not run yet | | | | |
 
 The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
 several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
+
+v3.1 showed what the AI answered on each miss, and one was our own bug. "The queen who saved the Jews" most
+likely failed because the reply listed verses from many chapters of Esther, passed a length limit set before
+the AI had to give verses, and was cut off. In a real game the player would have seen nothing. v3.2 gives replies more room,
+has the AI work out what the words mean before it decides, and turns off randomness for these judgments.
 
 ## 7. Lessons
 

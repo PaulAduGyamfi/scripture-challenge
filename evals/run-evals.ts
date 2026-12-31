@@ -64,7 +64,13 @@ export async function scoreGuess(row: Row, ai: Ai): Promise<CaseResult> {
     judgeRiddleGuess: noted(ai.judgeRiddleGuess),
     judgeStoryGuess: noted(ai.judgeStoryGuess),
   });
-  const said = answer ? `; the AI said ${JSON.stringify(answer)}` : "";
+  // Plain "not_a_guess" is what src/ai.ts gives when a reply can't be read, for example because it was cut short
+  const said =
+    answer === "not_a_guess"
+      ? "; the AI's reply couldn't be read"
+      : answer
+        ? `; the AI said ${JSON.stringify(answer)}`
+        : "";
   return {
     id: row.id,
     kind: "guess",
