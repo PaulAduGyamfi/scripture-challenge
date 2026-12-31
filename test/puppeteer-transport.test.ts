@@ -92,3 +92,23 @@ it.each([
   expect(isGone(new Error(text))).toBe(gone);
   expect(isGone(text)).toBe(false); // not an Error
 });
+
+it("knows when the bot is @mentioned", () => {
+  const mention = (mentionedIds: unknown[] | undefined) => {
+    const msg = receive({ mentionedIds });
+    wa.client.info = { wid: { _serialized: "9@c.us" } };
+    return msg.mentionsMe;
+  };
+  expect(mention(["2@lid", "9@c.us"])).toBe(true);
+  expect(mention([{ _serialized: "9@c.us" }])).toBe(true);
+  expect(mention(["2@lid"])).toBe(false);
+  expect(mention(undefined)).toBe(false);
+  expect(receive({ mentionedIds: ["9@c.us"] }).mentionsMe).toBe(false); // not logged in yet
+});
+
+it("gives the text of the bot's own message being replied to, and nothing else", async () => {
+  const quoting = (quoted: unknown) => receive({ hasQuotedMsg: true, getQuotedMessage: async () => quoted });
+  await expect(quoting({ fromMe: true, body: "an answer" }).quotedFromMe()).resolves.toBe("an answer");
+  await expect(quoting({ fromMe: false, body: "Ama's message" }).quotedFromMe()).resolves.toBeUndefined();
+  await expect(receive({ hasQuotedMsg: false }).quotedFromMe()).resolves.toBeUndefined();
+});

@@ -124,6 +124,37 @@ it("reads captions and replies, and flags the bot's own messages", async () => {
   ]);
 });
 
+it("knows when the bot is @mentioned or replied to, by its number or its LID", async () => {
+  const { messages } = await started();
+  Object.assign(last(), { user: { id: "999:3@s.whatsapp.net", lid: "77:3@lid" } });
+  const text = (contextInfo: Record<string, unknown>) =>
+    groupMessage({ message: { extendedTextMessage: { text: "hi", contextInfo } } });
+  await deliver({
+    type: "notify",
+    messages: [
+      text({ mentionedJid: ["5@s.whatsapp.net", "999@s.whatsapp.net"] }),
+      text({ mentionedJid: ["77@lid"] }),
+      text({ mentionedJid: ["5@s.whatsapp.net"] }),
+      text({ participant: "77@lid", quotedMessage: { extendedTextMessage: { text: "an answer" } } }),
+      text({ participant: "999@s.whatsapp.net", quotedMessage: { conversation: "the puzzle" } }),
+      text({ participant: "5@s.whatsapp.net", quotedMessage: { conversation: "Ama's message" } }),
+      groupMessage(),
+    ],
+  });
+  const got = await Promise.all(
+    messages.mock.calls.map(async ([m]) => [m.mentionsMe, await m.quotedFromMe()])
+  );
+  expect(got).toEqual([
+    [true, undefined],
+    [true, undefined],
+    [false, undefined],
+    [false, "an answer"],
+    [false, "the puzzle"],
+    [false, undefined],
+    [false, undefined],
+  ]);
+});
+
 it("skips history, reactions and protocol messages, so a reconnect can't replay answers", async () => {
   const { messages } = await started();
   await deliver({ type: "append", messages: [groupMessage()] });

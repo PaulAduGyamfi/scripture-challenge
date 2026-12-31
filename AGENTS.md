@@ -39,15 +39,18 @@ copy of the project, never in the live server's folder.
 - `src/decide.ts`: which game a message answers, and whether to ask the AI first (called only inside `inOrder`; `core.ts` asks the AI outside it).
 - `src/answers.ts`: what a correct answer does: points, streaks, badges and the reply (called only by `decide.ts`).
 - `src/wordsearch.ts`: the 2 PM Word Search: what a find does (points, the one-word-per-message rule, the last-word bonus) and the posts that open and close it (`findWord` called only by `decide.ts`).
+- `src/qa.ts`: `!ask` Bible questions (`QA_ENABLED`): checks the AI's draft, quotes every verse from the bundled BSB itself, one retry, then a fallback. Writes nothing to `state.json`.
+- `src/qa-limits.ts`: the `QA_ENABLED` switch, 5 questions an hour each, and `MAX_DAILY_QA_CALLS`, counted in memory.
+- `src/bsb.ts`: loads the bundled Berean Standard Bible (`assets/bible/bsb.json.gz`, public domain, built by `scripts/build-bsb.ts`) for `!ask`.
 - `src/replies.ts`: the read-only replies: `!today`, leaderboards, `!me`, `!streak`, `!schedule`, `!help`, reminders.
 - `src/players.ts`: player records, season and week resets, rankings.
 - `src/format.ts`: shared message helpers (`Post`, `Reply`, `replyTo`, tags, times, references).
 - `src/schedule.ts`: the schedule (`SCHEDULE`), how late each post may go out (`CATCH_UP_MIN`) and `timeOf`.
 - `src/scheduler.ts`: runs due posts every 30 seconds, at most once each, using the `scheduled_jobs` table (ADR 0007).
 - `src/jobs.ts`: what each schedule entry does.
-- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story answers), `riddle-matching.ts` (riddle answers), `words.ts` (synonyms, meaningful words), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back), `wordsearch.ts` (building the Word Search grid, and which hidden word a message finds).
+- `src/domain/`: pure rules, no I/O: `matching.ts` (book names, references, acronyms, decoded words, story answers), `riddle-matching.ts` (riddle answers), `words.ts` (synonyms, meaningful words), `scoring.ts` (points), `streaks.ts` (streaks, badges), `calendar.ts` (day and week keys), `hint-check.ts` (whether an AI hint gives the verse away), `chatter.ts` (everyday chat that never needs the AI), `due.ts` (when a schedule entry is due), `review.ts` (which old verses can come back), `wordsearch.ts` (building the Word Search grid, and which hidden word a message finds), `bible.ts` (checking `!ask` references and quoting verses), `qa-check.ts` (the prose rules and spoiler guard for `!ask` answers).
 - `src/game.ts`: re-exports `src/domain/matching.ts` for older imports.
-- `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, the `AI_JUDGING` switch.
+- `src/ai.ts`: every Claude call and prompt: reading messy guesses, hints, cheers, emoji clues, the Riddle and Emoji judges, `!ask` answers, the `AI_JUDGING` switch.
 - `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
 - `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles, WordSearch), with the last good copy as fallback.
 - `src/state.ts`: the `state.json` schema (Zod), loading, atomic saving, and daily backups.

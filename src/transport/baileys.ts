@@ -67,6 +67,12 @@ export async function senderOf(sock: Pick<Socket, "signalRepository">, key: WAMe
 const statusOf = (err: unknown) =>
   (err as { output?: { statusCode?: unknown } } | undefined)?.output?.statusCode;
 
+// @mentions and the quoted message ride along in contextInfo, on whichever kind of message this is
+function contextOf(msg: WAMessage) {
+  const m = msg.message;
+  return m?.extendedTextMessage?.contextInfo ?? m?.imageMessage?.contextInfo ?? m?.videoMessage?.contextInfo;
+}
+
 function textOf(msg: WAMessage): string {
   const m = msg.message;
   return (
@@ -97,8 +103,16 @@ export function createBaileysTransport(): TransportAdapter {
     if (recent.size > CACHE_SIZE) recent.delete(recent.keys().next().value!);
   }
 
+  // The bot's own IDs: its phone number and, in LID-addressed groups, its LID
+  const isMe = (jid: string | null | undefined) =>
+    Boolean(jid) &&
+    [sock?.user?.id, sock?.user?.lid].some(
+      own => own && jidNormalizedUser(own) === jidNormalizedUser(jid ?? undefined)
+    );
+
   const incoming = (msg: WAMessage, senderId: string | undefined): IncomingMessage => {
     const chatId = toStoredId(msg.key.remoteJid ?? "");
+    const context = contextOf(msg);
     return {
       chatId,
       senderId,
@@ -107,6 +121,12 @@ export function createBaileysTransport(): TransportAdapter {
       sentAt: Number(msg.messageTimestamp ?? 0) * 1000,
       id: msg.key.id ?? "",
       ref: msg.key.id ?? undefined,
+      mentionsMe: (context?.mentionedJid ?? []).some(isMe),
+      quotedFromMe: async () => {
+        const quoted = context?.quotedMessage;
+        if (!quoted || !isMe(context?.participant)) return undefined;
+        return quoted.conversation ?? quoted.extendedTextMessage?.text ?? undefined;
+      },
       showTyping: async () => {
         await sock?.sendPresenceUpdate("composing", msg.key.remoteJid ?? undefined);
       },

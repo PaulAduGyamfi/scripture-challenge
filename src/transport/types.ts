@@ -13,6 +13,10 @@ export interface IncomingMessage {
   sentAt: number; // WhatsApp's send time, in ms
   id: string;
   ref: string | undefined; // the messageRef for reactions and quotes, when WhatsApp gives us one
+  mentionsMe: boolean; // the message @mentions the bot
+  // The text of the bot's own message that this one replies to, as the sender's app quoted it.
+  // Untrusted: a modified app can quote anything.
+  quotedFromMe(): Promise<string | undefined>;
   showTyping(): Promise<void>;
   senderName(): Promise<string | undefined>;
 }

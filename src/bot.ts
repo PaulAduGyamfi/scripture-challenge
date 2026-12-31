@@ -229,6 +229,13 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
     if (body === "!closeemoji") return post(await core.closeEmojiGame());
   }
 
+  // A Bible question: !ask, an @mention of the bot, or a reply to one of its answers (QA_ENABLED)
+  const question = core.qaEnabled() ? await questionIn(msg, body) : null;
+  if (question) {
+    const answer = await core.ask(senderId, question.text, question.quoted);
+    return answer ? replyLikeAPerson(msg, answer) : undefined; // null: already told about a limit
+  }
+
   const name = (await msg.senderName()) || "Someone";
   const reply = await core.handleMessage(senderId, name, body, msg.sentAt, msg.id); // winner decided here
   if (!reply) return;
@@ -249,6 +256,18 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
   const replying = replyLikeAPerson(msg, reply); // quotes the winning message; takes its place in line now
   if (reply.kind === "win") await react(msg, "🔥");
   await replying;
+}
+
+// The question in a message, or null when it isn't one. A reply to a puzzle or any other bot post is
+// still a guess: only a reply to an answer (it carries ANSWER_MARK) continues the conversation.
+async function questionIn(msg: IncomingMessage, body: string) {
+  const command = body.match(/^!ask(?:\s+|$)([\s\S]*)$/i);
+  const quotedText = await msg.quotedFromMe().catch(() => undefined);
+  const quoted = quotedText?.includes(core.ANSWER_MARK) ? quotedText : undefined;
+  if (!command && !msg.mentionsMe && !quoted) return null;
+  // "@233…" tags aren't part of the question
+  const text = (command ? command[1]! : body).replace(/@\d+/g, " ").trim();
+  return { text, quoted };
 }
 
 // Everyone held back by the one-a-minute rule, in one message
