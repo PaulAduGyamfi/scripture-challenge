@@ -59,6 +59,10 @@ function supportedDescription(message: string, evidence: string[]) {
   });
 }
 
+// The AI often gives only a story's key verses, so once it's the right story, the player's words may also come from
+// this many verses before and after them. More than 5 helped little (test/unseen-answers.eval.test.ts).
+const AROUND = 5;
+
 // The part of the puzzle's passage that tells what the player described, or null if it's told elsewhere.
 // A chapter can hold several stories, so being in the same chapter isn't enough.
 function storyTold(
@@ -80,12 +84,17 @@ function storyTold(
 
   // The sheet only gives chapters, so look at just the verses the AI gave. They must be where the listed answer
   // is told: Cana is in John 2:1-11, but not with the money changers in 2:13-22.
-  const inside = (v: Verse) =>
-    right.some(
-      d =>
-        d.book === v.book && d.chapter === v.chapter && v.verse >= (d.from ?? 1) && v.verse <= (d.to ?? 200)
-    );
-  const story = withVerses(passage.verses.filter(inside), passage);
+  const inside =
+    (around = 0) =>
+    (v: Verse) =>
+      right.some(
+        d =>
+          d.book === v.book &&
+          d.chapter === v.chapter &&
+          v.verse >= (d.from ?? 1) - around &&
+          v.verse <= (d.to ?? 200) + around
+      );
+  const story = withVerses(passage.verses.filter(inside()), passage);
   const tellsAnswer = puzzle.answers.some(answer => {
     const known = keyWords(answer).filter(w => passage.words.has(w) && passage.weight(w) >= 1);
     return known.length > 0 && known.every(w => story.words.has(w));
@@ -98,7 +107,8 @@ function storyTold(
       w => said.includes(w) && story.words.has(w) && !passage.allNames.has(w) && passage.weight(w) >= 2
     )
   );
-  return named || tellsAnswer || saidPart ? story : null;
+  if (!named && !tellsAnswer && !saidPart) return null;
+  return withVerses(passage.verses.filter(inside(AROUND)), passage);
 }
 
 function overlaps(told: Verses, r: Passage["ranges"][number], named: boolean): boolean {

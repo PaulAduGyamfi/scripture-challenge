@@ -54,6 +54,18 @@ describe("guesses written without seeing the rules", () => {
     expect(got.filter(r => r === "verified").length).toBeGreaterThanOrEqual(32);
     expect(got.filter(r => r === "verified" || r === "close").length).toBeGreaterThanOrEqual(66);
   });
+  // Claude often gives just the key verses, so cut every story down to the three in its middle
+  it("still works when the AI gives only a few verses of the story", () => {
+    const short = (row: Row) => {
+      const passages = row.ai.passages.map(({ from = 1, to = from, ...rest }) => {
+        const first = to - from < 3 ? from : from + Math.floor((to - from - 2) / 2);
+        return { ...rest, from: first, to: Math.min(to, first + 2) };
+      });
+      return result(row, accurate({ ...row, ai: { ...row.ai, passages } }));
+    };
+    expect(right.filter(row => short(row) === "verified").length).toBeGreaterThanOrEqual(25);
+    expect(wrong.filter(row => short(row) === "verified")).toEqual([]);
+  });
   it("lets few wrong guesses through when the AI always agrees with the player", () =>
     expect(wrong.filter(row => result(row, lying(row)) === "verified").length).toBeLessThanOrEqual(12));
 });

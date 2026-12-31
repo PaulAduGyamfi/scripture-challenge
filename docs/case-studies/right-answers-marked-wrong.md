@@ -111,7 +111,7 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 | v3.2 | 96.4% of 140 guesses | 0 | 1.4 s | $0.15 | Fail |
 | v3.3 | Not recorded | | | | |
 | v3.4, three runs | 100%, 99.3% and 99.3% of 140 guesses | 0 | Not recorded | Not recorded | Pass |
-| v3.5 | Not run yet, now 154 guesses | | | | |
+| v3.5 | 98.1% of 154 guesses | 0 | 1.3 s | $0.17 | Pass |
 
 The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
 several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
@@ -138,6 +138,12 @@ found two more gaps: "oil" for the widow's jar of oil, and "well", which was ski
 14 new guesses on other stories. The older cases were used to tune the prompt, so expect real games to score a
 little lower.
 
+v3.5 passed with three misses, the most allowed, and one of the 14 new guesses among them. In two, a wrong guess
+got no 🤔. In the third the AI was right about Balaam's donkey but gave only three verses, and the player's word
+"talked" is told a few verses later. Our code now also reads five verses either side once it knows the story is
+the right one. With every story cut to three verses, right wins went from 21 to 25 of 80, and wrong wins stayed
+at 0. That change came after the live run, and doesn't touch the prompt.
+
 ## 7. Lessons
 
 1. **Strict isn't the same as fair.** The old rule had no false wins in testing, and players still felt cheated.
@@ -151,7 +157,7 @@ little lower.
 ## 8. Known limits
 
 - A row without a `Reference` gets only the better word matching and its `Evidence` phrases.
-- A row with only a chapter is weaker than one with verses.
+- A row with only a chapter is weaker than one with verses: 2 of the 112 wrong guesses win if the verses are left out.
 - An exact answer can still beat a description sent moments earlier, while the AI is thinking.
 - Slang and modern wording often don't match the King James Version, so they get 👀 instead of a win.
 
