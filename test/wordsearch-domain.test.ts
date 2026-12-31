@@ -40,6 +40,37 @@ describe("buildGrid", () => {
     const { placed } = buildGrid(["JERUSALEMITES", "LORD", "lord"], seeded(1));
     expect(placed.map(p => p.word)).toEqual(["LORD"]);
   });
+
+  it("never hides a word entirely inside another one", () => {
+    const nested = ["KINGDOM", "KING", "FAITHFUL", "FAITH", "FORGIVE", "GIVE", "BELOVED", "LOVE"];
+    for (let seed = 1; seed <= 200; seed++) {
+      const { placed } = buildGrid(nested, seeded(seed));
+      for (const a of placed) {
+        const others = new Set(
+          placed.filter(b => b !== a).flatMap(b => b.cells.map(([r, c]) => `${r},${c}`))
+        );
+        expect(a.cells.some(([r, c]) => !others.has(`${r},${c}`))).toBe(true);
+      }
+    }
+  });
+
+  it("tries the grid again rather than leave out a word", () => {
+    const dense = [
+      "JERUSALEM",
+      "BETHLEHEM",
+      "NAZARETH",
+      "CAPERNAUM",
+      "GALILEE",
+      "SAMARIA",
+      "JORDAN",
+      "BETHANY",
+      "EMMAUS",
+      "JERICHO",
+    ];
+    for (let seed = 1; seed <= 30; seed++) {
+      expect(buildGrid(dense, seeded(seed)).placed).toHaveLength(dense.length);
+    }
+  });
 });
 
 describe("guessedWord", () => {
@@ -61,12 +92,31 @@ describe("guessedWord", () => {
     expect(guessedWord("lord cup", hidden, ["LORD", "CUP"])).toBe("already");
   });
 
+  it.each(["Holy Spirit", "Found Holy Spirit!", "holy spirit, lord", "HOLYSPIRIT"])(
+    "joins words typed apart into one hidden word in %j",
+    text => expect(guessedWord(text, ["HOLYSPIRIT", "LORD"], [])).toMatchObject({ word: "HOLYSPIRIT" })
+  );
+
+  it("prefers the longest hidden word a run of words makes", () => {
+    expect(guessedWord("holy spirit", ["HOLY", "HOLYSPIRIT"], [])).toEqual({
+      word: "HOLYSPIRIT",
+      others: false,
+    });
+  });
+
+  it("treats FOUND as filler when it's hidden but the message holds another hidden word", () => {
+    const lost = ["FOUND", "SHEEP", "COIN"];
+    expect(guessedWord("Found sheep", lost, [])).toEqual({ word: "SHEEP", others: false });
+    expect(guessedWord("found!", lost, [])).toEqual({ word: "FOUND", others: false });
+  });
+
   it.each([
+    "The Holy Spirit is great", // a joined word inside chat
     "The Lord is my shepherd", // chat that mentions a word, plus other words
     "lords",
     "amen",
     "",
     "🙏🙏",
     `${"lord ".repeat(MAX_GUESS_WORDS)}cup`, // too long to be a guess
-  ])("ignores %j", text => expect(guessedWord(text, hidden, [])).toBeNull());
+  ])("ignores %j", text => expect(guessedWord(text, [...hidden, "HOLYSPIRIT"], [])).toBeNull());
 });

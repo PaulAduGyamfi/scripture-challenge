@@ -115,6 +115,7 @@ function wordSearchStatus(s: State): Post | null {
 // !words: today's grid as it stands
 export function words(): string {
   const g = todaysWordSearch(state.load());
+  if (!g && !hasWordSearch()) return "🔎 Word Search isn't running right now.";
   if (!g) return `🔎 No Word Search right now. The next one starts at ${when("wordSearch")}!`;
   const done = g.closed || g.found.length === g.words.length;
   const footer = done
@@ -269,10 +270,11 @@ export function schedule(): string {
   ].join("\n");
 }
 
-// Shared by !help and !commands, so the two lists never drift apart
-const COMMANDS = [
+// Shared by !help and !commands, so the two lists never drift apart. !words only while the
+// Word Search is on (WORDSEARCH_CSV_URL set), so turning it off never advertises it.
+const COMMANDS = () => [
   "- *!today*: today's puzzles, hints, and who solved them",
-  "- *!words*: today's Word Search grid",
+  ...(hasWordSearch() ? ["- *!words*: today's Word Search grid"] : []),
   "- *!schedule*: what happens at what time",
   "- *!leaderboard*: season standings",
   "- *!week*: this week's standings",
@@ -283,7 +285,7 @@ const COMMANDS = [
 ];
 
 export function commands(): string {
-  return ["📋 *Commands*", ...COMMANDS].join("\n");
+  return ["📋 *Commands*", ...COMMANDS()].join("\n");
 }
 
 export function help(): string {
@@ -317,6 +319,6 @@ export function help(): string {
     "",
     "🔥 Solve days in a row to build a streak and earn badges.",
     "",
-    "📋 !today · !words · !schedule · !leaderboard · !week · !me · !streak · !commands",
+    `📋 !today ·${hasWordSearch() ? " !words ·" : ""} !schedule · !leaderboard · !week · !me · !streak · !commands`,
   ].join("\n");
 }

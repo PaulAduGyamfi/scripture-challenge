@@ -1,4 +1,5 @@
 import { errorKind, hashSender, logger, snippet, withMessageRef } from "./logger";
+import { dayKey } from "./domain/calendar";
 import { formatRef } from "./domain/matching";
 import { firstWordHint } from "./domain/hint-check";
 import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } from "./ai";
@@ -70,6 +71,7 @@ function pickPuzzle(all: Scripture[]): string {
   if (s.history.length === 0) s.history = s.used.slice(0, -1); // first run: start from what's been used
   s.history.push(formatRef(chosen));
   if (s.review) s.review.closed = true; // in case its closing time was missed
+  if (s.wordSearch) s.wordSearch.closed = true; // the same for yesterday's Word Search
   state.save(s);
 
   const hintLine = chosen.hint ? `\n\n💡 *Hint:* ${chosen.hint}` : "";
@@ -301,6 +303,8 @@ export async function newWordSearch(): Promise<string | null> {
     if (!chosen) return null;
     const { grid, placed } = buildGrid(chosen.words);
     if (placed.length === 0) return null;
+    const dropped = new Set(chosen.words).size - placed.length;
+    if (dropped > 0) logger.warn({ event: "wordsearch_words_dropped", dropped, placed: placed.length });
     const { theme, reference } = chosen;
     const game = { theme, reference, grid, words: placed, found: [], postedAt: Date.now(), closed: false };
     s.wordSearch = game;
@@ -318,6 +322,8 @@ export function closeWordSearch(): Promise<string | null> {
     if (!g || g.closed) return null;
     g.closed = true;
     state.save(s);
+    // Yesterday's game whose closing time was missed: close it quietly, never post a stale reveal
+    if (dayKey(g.postedAt) !== dayKey(Date.now())) return null;
     return closingPost(g);
   });
 }

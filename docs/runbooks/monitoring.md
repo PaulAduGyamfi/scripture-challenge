@@ -155,12 +155,12 @@ matching runtime variable and restart the bot between games.
 | --- | --- | --- |
 | Morning puzzle | `0 7 * * *` | `HEALTHCHECK_MORNING_URL` |
 | Bible Riddle | `0 10 * * *` | `HEALTHCHECK_RIDDLE_URL` |
-| Midday Review | `0 14 * * *` | `HEALTHCHECK_REVIEW_URL` |
+| Word Search | `0 14 * * *` | `HEALTHCHECK_WORDSEARCH_URL` |
 | Emoji Bible | `0 19 * * *` | `HEALTHCHECK_EMOJI_URL` |
 
 Monitoring starts after the first ping. Only successful scheduled sends ping.
-Manual commands do not. A review skipped because there are too few eligible
-verses also produces no ping. Check the group before treating a missed ping
+Manual commands do not. A Word Search skipped because there's no WordSearch
+tab also produces no ping. Check the group before treating a missed ping
 as a failed post. Avoid blindly reposting a puzzle.
 
 To see what the scheduler did, run this on the server. `failed` means the send failed or was cut short and

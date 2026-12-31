@@ -161,6 +161,16 @@ describe("help and commands", () => {
     expect(text).not.toContain("Points");
     expect(text).not.toContain("!new");
   });
+
+  it("lists !words only while the Word Search is switched on", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.commands()).not.toContain("!words");
+    expect(core.help()).not.toContain("!words");
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    expect(core.commands()).toContain("- *!words*: today's Word Search grid");
+    expect(core.help()).toContain("📋 !today · !words · !schedule");
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("big leaderboards", () => {

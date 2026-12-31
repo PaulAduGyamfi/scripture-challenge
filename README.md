@@ -338,7 +338,7 @@ alerts and a verification checklist.
 | `BETTER_STACK_INGESTING_HOST` | Bare ingesting hostname, without `https://`. Forwarding requires both source settings. |
 | `HEALTHCHECK_MORNING_URL` | Private ping URL for the scheduled 7 AM puzzle |
 | `HEALTHCHECK_RIDDLE_URL` | Private ping URL for the scheduled 10 AM Bible Riddle |
-| `HEALTHCHECK_REVIEW_URL` | Private ping URL for the scheduled 2 PM review |
+| `HEALTHCHECK_WORDSEARCH_URL` | Private ping URL for the scheduled 2 PM Word Search |
 | `HEALTHCHECK_EMOJI_URL` | Private ping URL for the scheduled 7 PM Emoji Bible |
 | `HEALTHCHECK_LITESTREAM_URL` | Private ping URL for the hourly backup check. Goes in `/etc/litestream.env`, not `.env`. See the [setup steps](docs/runbooks/monitoring.md#litestream-backup). |
 

@@ -147,7 +147,40 @@ describe("closing and !words", () => {
     expect(text).not.toContain("Top finders");
   });
 
+  it("never posts yesterday's reveal when its 5 PM close was missed", async () => {
+    await open();
+    await send(AMA, "Ama", "lord");
+    vi.setSystemTime(at(27 * 60)); // 5 PM the next day
+    expect(await core.closeWordSearch()).toBeNull();
+    expect(state.load().wordSearch?.closed).toBe(true);
+  });
+
+  it("closes yesterday's Word Search with the next morning's puzzle", async () => {
+    await open();
+    vi.setSystemTime(at(17 * 60)); // 7 AM the next day
+    await core.newPuzzle();
+    expect(state.load().wordSearch?.closed).toBe(true);
+    expect(await core.closeWordSearch()).toBeNull();
+  });
+
+  it("lists found words first within a length, so the unfound ones' order gives nothing away", async () => {
+    fakes.wordSearches = [{ theme: "Fruit", words: ["GRACE", "MERCY", "PEACE"] }];
+    vi.setSystemTime(TWO_PM);
+    await core.newWordSearch();
+    await send(AMA, "Ama", "peace");
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    expect(core.words()).toContain("✅ ~PEACE~ · Ama\n▫️ 5 letters\n▫️ 5 letters");
+    vi.unstubAllEnvs();
+  });
+
+  it("!words says the Word Search isn't running when there's no WordSearch tab", () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    expect(core.words()).toBe("🔎 Word Search isn't running right now.");
+    vi.unstubAllEnvs();
+  });
+
   it("!words shows the grid as it stands, and !today says how it's going", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
     expect(core.words()).toBe("🔎 No Word Search right now. The next one starts at 2 PM!");
     await open();
     await send(AMA, "Ama", "lord");
@@ -158,6 +191,7 @@ describe("closing and !words", () => {
     expect(core.todayPuzzle().text).toContain(
       "🔎 *Word Search*: _The Lord is my shepherd_\n⏳ 1 of 4 found, open until 5 PM. Send *!words* to see the grid"
     );
+    vi.unstubAllEnvs();
   });
 
   it("starts a theme again only after every theme has had a turn", async () => {
