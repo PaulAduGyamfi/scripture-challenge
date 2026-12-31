@@ -132,7 +132,11 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
       return { ask: { about, game: open } as Question };
     }
     if (finding.puzzle !== open.postedAt) continue; // about a game that has since been replaced
-    const judgment = verifyInterpretation(text, open, finding.result);
+    const judgment = verifyInterpretation(
+      text,
+      { ...open, game: about, passage: passageOf(open.reference) },
+      finding.result
+    );
     trace.verification = judgment;
     if (judgment === "verified") {
       if (open.closed) return open.winner ? react("👏") : nothing; // it closed while the AI was thinking

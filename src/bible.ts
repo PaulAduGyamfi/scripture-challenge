@@ -9,7 +9,7 @@ import type { Book } from "./types";
 
 // Every chapter as one line of its different words, with names capitalised (scripts/build-bible-words.ts)
 type Words = Record<Book, string[]>;
-let bible: { words: Words; allNames: Set<string> } | null = null;
+let bible: { words: Words; allNames: Set<string>; weight: Passage["weight"] } | null = null;
 
 const namesIn = (line: string): string[] => keyWords((line.match(/\b[A-Z][a-z]+/g) ?? []).join(" "));
 
@@ -18,7 +18,12 @@ function load() {
   // The same path from src/ and from dist/
   const file = path.join(__dirname, "../assets/kjv-words.json");
   const words = JSON.parse(fs.readFileSync(file, "utf8")) as Words;
-  return (bible = { words, allNames: new Set(Object.values(words).flat().flatMap(namesIn)) });
+  const chapters = Object.values(words).flat();
+  const seenIn = new Map<string, number>(); // in how many chapters
+  for (const line of chapters)
+    for (const w of new Set(keyWords(line))) seenIn.set(w, (seenIn.get(w) ?? 0) + 1);
+  const weight = (word: string) => Math.log(chapters.length / (seenIn.get(word) ?? chapters.length));
+  return (bible = { words, allNames: new Set(chapters.flatMap(namesIn)), weight });
 }
 
 // "Genesis 40", "Jonah 1-2", "Judges 13:1-16:31", "Matthew 14:13-21; Mark 6:30-44" -> the chapters
@@ -51,7 +56,7 @@ export function passageOf(reference: string | undefined): Passage | null {
   if (known !== undefined) return known;
   let passage: Passage | null = null;
   try {
-    const { words, allNames } = load();
+    const { words, allNames, weight } = load();
     const chapters = chaptersOf(reference);
     const lines = chapters.map(c => words[c.book as Book][c.chapter - 1] ?? "");
     if (chapters.length)
@@ -60,6 +65,7 @@ export function passageOf(reference: string | undefined): Passage | null {
         words: new Set(lines.flatMap(keyWords)),
         names: new Set(lines.flatMap(namesIn)),
         allNames,
+        weight,
       };
   } catch (error) {
     logger.error({ event: "bible_words_failed", error: errorKind(error) });

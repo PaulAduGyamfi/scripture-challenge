@@ -198,8 +198,17 @@ describe("judge reply format", () => {
           properties: {
             intent: { type: "string", enum: ["answer", "ambiguous", "not_a_guess"] },
             candidate: { type: ["string", "null"] },
+            passages: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { book: { type: "string" }, chapter: { type: "integer" } },
+                required: ["book", "chapter"],
+                additionalProperties: false,
+              },
+            },
           },
-          required: ["intent", "candidate"],
+          required: ["intent", "candidate", "passages"],
           additionalProperties: false,
         },
       },
@@ -215,6 +224,27 @@ describe("judge reply format", () => {
     claudeSays(JSON.stringify({ intent, candidate }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
   });
+
+  it("reads the passages, dropping books it doesn't know", async () => {
+    const passages = [
+      { book: "gen", chapter: 6 },
+      { book: "Hezekiah", chapter: 1 },
+    ];
+    claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
+    expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({
+      intent: "answer",
+      candidate: "Noah",
+      passages: [{ book: "Genesis", chapter: 6 }],
+    });
+  });
+
+  it.each([[{ book: "Genesis", chapter: 0 }], ["Genesis 6"], "Genesis 6"])(
+    "fails closed on passages %j",
+    async passages => {
+      claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
+      expect(await judgeRiddleGuess("the boat builder", noah)).toBe("not_a_guess");
+    }
+  );
 
   it.each([null, "", "  ", "a".repeat(121)])(
     "fails closed on an answer with candidate %j",

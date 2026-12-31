@@ -52,7 +52,7 @@ flowchart LR
   D -->|no| F{"Everyday chat?"}
   F -->|yes| X["Ignored, no AI call"]
   F -->|no| A["Claude, outside the queue<br/>player text fenced"]
-  A --> V{"Deterministic check<br/>against the verse or<br/>sheet evidence"}
+  A --> V{"Deterministic check<br/>against the verse, sheet<br/>evidence or Bible passage"}
   V -->|verified| Q
   V -->|not verified| X
 ```

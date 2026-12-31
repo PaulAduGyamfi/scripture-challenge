@@ -16,6 +16,12 @@ const SYNONYMS = [
   ["demon", "devil"],
   ["robe", "coat"],
   ["build", "built", "builded"],
+  ["speak", "spoke", "spake", "talk", "talked"],
+  ["thief", "robber", "thieves"],
+  ["baby", "babe", "infant"],
+  ["bread", "loaf", "loaves"],
+  ["sycamore", "sycomore"],
+  ["forget", "forgot", "forgat"],
   // The New Testament of the King James Version spells these differently
   ["noah", "noe"],
   ["elijah", "elias"],
@@ -59,6 +65,7 @@ const EMPTY = new Set(
     "who whom whose which what when where why how is was were are be been am do does did done has have had " +
     "will would can could should not no yes yeah one some any all very too also just really only about after " +
     "before while because said says say get got go went came come make made man men guy person people woman " +
+    "good great nice well morning afternoon evening night day today tomorrow happy bless amen church family see know " +
     "lady story bible book god lord thing think guess maybe answer please pls sorry ok oh oo eii lol haha"
   ).split(" ")
 );
@@ -83,6 +90,8 @@ export interface Passage {
   words: ReadonlySet<string>; // roots of every word in them
   names: ReadonlySet<string>; // the people and places among those words
   allNames: ReadonlySet<string>; // people and places anywhere in the Bible
+  // How much a word says about where in the Bible we are: near 0 for "king", 7 for one in a single chapter
+  weight: (word: string) => number;
 }
 
 // Someone or somewhere from a different part of the Bible, like Moses in a story from Genesis 40

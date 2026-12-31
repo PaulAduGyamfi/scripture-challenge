@@ -9,6 +9,7 @@ import {
   summarize,
   type CaseResult,
 } from "../evals/run-evals";
+import { chaptersOf } from "../src/bible";
 
 const { guesses, hints } = readGolden(readFileSync(GOLDEN, "utf8"));
 const usage = { latencies: [100], cost: 0.01, apiErrors: 0 };
@@ -34,11 +35,14 @@ describe("golden cases", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
-  // With an AI that names the right answer, a win needs the row's evidence to match too
+  // With an AI that always names the right answer, a win still needs the player's words to match. It only
+  // gives the right passage for winning rows: some wrong rows are near-misses from the same chapter, which
+  // only the real AI can tell apart (npm run eval:golden).
   const judged = guesses.flatMap(r => (r.game === "verse" ? [] : [[r.id, r] as const]));
   it.each(judged)("%s wins only if it should", async (_, row) => {
     const answer = row.context.puzzle?.answers[0] ?? "";
-    const judge = vi.fn(async () => ({ intent: "answer" as const, candidate: answer }));
+    const passages = row.expected === "win" ? chaptersOf(row.context.puzzle?.reference ?? "") : [];
+    const judge = vi.fn(async () => ({ intent: "answer" as const, candidate: answer, passages }));
     const result = await scoreGuess(row, { ...fakeAi(), judgeRiddleGuess: judge, judgeStoryGuess: judge });
     expect(result.falsePositive).toBe(false);
     if (row.expected === "win") expect(result.problem).toBeNull();

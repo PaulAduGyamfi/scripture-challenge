@@ -228,13 +228,17 @@ of the same answer. Avoid generic fragments, guesses with multiple meanings and 
 | Peter, Simon Peter | denied Jesus three times; walked on water toward Jesus |
 | Jonah | spent three days in the fish; fled from the call to Nineveh |
 
+Most descriptions don't need Evidence if the row has a `Reference`, such as `Genesis 40` or
+`Matthew 14:13-21; Mark 6:30-44`. The AI says which chapter a guess describes, and code compares it with the
+`Reference` and checks the player's words against that chapter. Keep references to the chapters the story is
+in: with more than two, the AI must also name the story. A wrong `Reference` makes good descriptions miss.
+
 The game copies these fields at posting time. Direct guesses still work without evidence.
 For unmatched guesses the interpreter receives only the game and the guess, never the clue or the answer.
-The candidate must match a listed identity and the original guess must match an entire
+To win by Evidence, the candidate must match a listed identity and the original guess must match an entire
 evidence phrase after limited normalization. Common introductions, articles, punctuation,
 some number spellings and a few synonyms are handled. Each phrase needs at least two
-words after normalization. List additional phrasings explicitly. A missing phrase, ambiguous
-interpretation, disabled judge or API failure cannot award a descriptive win.
+words after normalization. An ambiguous interpretation, disabled judge or API failure cannot award a descriptive win.
 Set `AI_JUDGING=off` to keep only direct matches.
 
 ## Evaluating changes
