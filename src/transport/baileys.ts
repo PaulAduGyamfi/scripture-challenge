@@ -7,6 +7,7 @@ import {
   makeWASocket,
   useMultiFileAuthState,
   type WAMessage,
+  type WAMessageKey,
 } from "@whiskeysockets/baileys";
 import type { IncomingMessage, TransportAdapter } from "./types";
 
@@ -39,6 +40,30 @@ const quiet: Logger = {
 export const toStoredId = (jid: string) => jidNormalizedUser(jid).replace(/@s\.whatsapp\.net$/, "@c.us");
 export const toWhatsAppId = (id: string) => id.replace(/@c\.us$/, "@s.whatsapp.net");
 
+const isLid = (jid: string | null | undefined): jid is string => Boolean(jid?.endsWith("@lid"));
+
+// Who sent a group message, written the way whatsapp-web.js wrote it, so the right record gets the
+// points. A group that addresses members by LID ("…@lid") reported them by LID; WhatsApp sometimes
+// hands Baileys the phone number instead, so look the LID up. Any other group: as given.
+export async function senderOf(sock: Pick<Socket, "signalRepository">, key: WAMessageKey) {
+  const { participant, participantAlt, addressingMode } = key;
+  if (!participant) return undefined;
+  if (isLid(participant)) return jidNormalizedUser(participant);
+  if (addressingMode !== "lid") return toStoredId(participant);
+  if (isLid(participantAlt)) return jidNormalizedUser(participantAlt);
+  try {
+    const lid = await sock.signalRepository.lidMapping.getLIDForPN(jidNormalizedUser(participant), {
+      useUSync: true, // ask WhatsApp when the local map doesn't know
+    });
+    if (isLid(lid)) return jidNormalizedUser(lid);
+  } catch {
+    // fall back below
+  }
+  // No ID in the log (C5). Points would go to a separate phone-number record until this is fixed.
+  console.warn("WhatsApp gave a sender without their LID, so they're scored under their number");
+  return toStoredId(participant);
+}
+
 const statusOf = (err: unknown) =>
   (err as { output?: { statusCode?: unknown } } | undefined)?.output?.statusCode;
 
@@ -58,6 +83,7 @@ export function createBaileysTransport(): TransportAdapter {
   let open = false;
   let stopped = false;
   let retries = 0;
+  let inbox = Promise.resolve();
   const recent = new Map<string, WAMessage>(); // key.id -> message, oldest first
   const messageHandlers: ((msg: IncomingMessage) => void)[] = [];
   const readyHandlers: (() => void)[] = [];
@@ -71,12 +97,11 @@ export function createBaileysTransport(): TransportAdapter {
     if (recent.size > CACHE_SIZE) recent.delete(recent.keys().next().value!);
   }
 
-  const incoming = (msg: WAMessage): IncomingMessage => {
+  const incoming = (msg: WAMessage, senderId: string | undefined): IncomingMessage => {
     const chatId = toStoredId(msg.key.remoteJid ?? "");
-    const participant = msg.key.participant;
     return {
       chatId,
-      senderId: participant ? toStoredId(participant) : undefined,
+      senderId,
       fromMe: Boolean(msg.key.fromMe),
       body: textOf(msg),
       sentAt: Number(msg.messageTimestamp ?? 0) * 1000,
@@ -123,13 +148,20 @@ export function createBaileysTransport(): TransportAdapter {
     });
     s.ev.on("messages.upsert", ({ messages, type }) => {
       if (type !== "notify") return; // "append" is history arriving after a reconnect
-      for (const msg of messages) {
-        const m = msg.message;
-        if (!m || m.reactionMessage || m.protocolMessage) continue;
-        remember(msg);
-        const event = incoming(msg);
-        for (const h of messageHandlers) h(event);
-      }
+      // One batch at a time, so a LID lookup can't let a later answer overtake an earlier one
+      inbox = inbox
+        .then(async () => {
+          for (const msg of messages) {
+            const m = msg.message;
+            if (!m || m.reactionMessage || m.protocolMessage) continue;
+            remember(msg);
+            const event = incoming(msg, await senderOf(s, msg.key));
+            for (const h of messageHandlers) h(event);
+          }
+        })
+        .catch(err =>
+          console.error("Couldn't read a WhatsApp message:", err instanceof Error ? err.name : "unknown")
+        );
     });
   }
 

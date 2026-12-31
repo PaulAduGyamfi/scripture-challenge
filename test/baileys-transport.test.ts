@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createBaileysTransport, toStoredId, toWhatsAppId } from "../src/transport/baileys";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createBaileysTransport, senderOf, toStoredId, toWhatsAppId } from "../src/transport/baileys";
 import type { IncomingMessage } from "../src/transport/types";
 
 type Listener = (arg: unknown) => void;
@@ -13,6 +13,7 @@ const bl = vi.hoisted(() => ({
   }[],
   qr: vi.fn(),
   saveCreds: vi.fn(),
+  getLIDForPN: vi.fn(async (): Promise<string | null> => null),
 }));
 vi.mock("qrcode-terminal", () => ({ default: { generate: bl.qr } }));
 vi.mock("@whiskeysockets/baileys", () => ({
@@ -35,6 +36,7 @@ vi.mock("@whiskeysockets/baileys", () => ({
       sendMessage: vi.fn(),
       sendPresenceUpdate: vi.fn(),
       end: vi.fn(),
+      signalRepository: { lidMapping: { getLIDForPN: bl.getLIDForPN } },
       ev: { on: (event: string, listener: Listener) => on.set(event, listener) },
     };
     bl.sockets.push(sock);
@@ -43,6 +45,11 @@ vi.mock("@whiskeysockets/baileys", () => ({
 }));
 
 const last = () => bl.sockets.at(-1)!;
+// Messages are handled one batch at a time, after any LID lookup: wait for that to finish
+async function deliver(payload: unknown) {
+  last().on.get("messages.upsert")!(payload);
+  await vi.advanceTimersByTimeAsync(0);
+}
 const closed = (statusCode?: number) => ({
   connection: "close",
   lastDisconnect: { error: statusCode ? { output: { statusCode } } : new Error("dropped") },
@@ -83,7 +90,7 @@ it("keeps the ID formats scores are already stored under", () => {
 
 it("turns a live message into the bot's own shape", async () => {
   const { messages } = await started();
-  last().on.get("messages.upsert")!({ type: "notify", messages: [groupMessage()] });
+  await deliver({ type: "notify", messages: [groupMessage()] });
   const msg = messages.mock.calls[0]![0];
   expect(msg).toMatchObject({
     chatId: "1-2@g.us",
@@ -101,7 +108,7 @@ it("turns a live message into the bot's own shape", async () => {
 
 it("reads captions and replies, and flags the bot's own messages", async () => {
   const { messages } = await started();
-  last().on.get("messages.upsert")!({
+  await deliver({
     type: "notify",
     messages: [
       groupMessage({ message: { extendedTextMessage: { text: "John 3:16" } } }),
@@ -119,11 +126,13 @@ it("reads captions and replies, and flags the bot's own messages", async () => {
 
 it("skips history, reactions and protocol messages, so a reconnect can't replay answers", async () => {
   const { messages } = await started();
-  const upsert = last().on.get("messages.upsert")!;
-  upsert({ type: "append", messages: [groupMessage()] });
-  upsert({ type: "notify", messages: [groupMessage({ message: { reactionMessage: { text: "👏" } } })] });
-  upsert({ type: "notify", messages: [groupMessage({ message: { protocolMessage: {} } })] });
-  upsert({ type: "notify", messages: [groupMessage({ message: undefined })] });
+  await deliver({ type: "append", messages: [groupMessage()] });
+  await deliver({
+    type: "notify",
+    messages: [groupMessage({ message: { reactionMessage: { text: "👏" } } })],
+  });
+  await deliver({ type: "notify", messages: [groupMessage({ message: { protocolMessage: {} } })] });
+  await deliver({ type: "notify", messages: [groupMessage({ message: undefined })] });
   expect(messages).not.toHaveBeenCalled();
   expect(last().config).toMatchObject({ syncFullHistory: false, markOnlineOnConnect: false });
   expect((last().config.shouldSyncHistoryMessage as () => boolean)()).toBe(false);
@@ -132,7 +141,7 @@ it("skips history, reactions and protocol messages, so a reconnect can't replay 
 it("sends text with mentions and quotes in Baileys' own formats", async () => {
   const { transport } = await started();
   const raw = groupMessage();
-  last().on.get("messages.upsert")!({ type: "notify", messages: [raw] });
+  await deliver({ type: "notify", messages: [raw] });
   await transport.sendMessage("1-2@g.us", "hi", { mentions: ["233@c.us", "99@lid"], quote: "ABC" });
   await transport.sendMessage("1-2@g.us", "bye", { quote: "GONE" });
   expect(last().sendMessage.mock.calls).toEqual([
@@ -144,7 +153,7 @@ it("sends text with mentions and quotes in Baileys' own formats", async () => {
 it("reacts to a recent message and quietly skips one it no longer has", async () => {
   const { transport } = await started();
   const raw = groupMessage();
-  last().on.get("messages.upsert")!({ type: "notify", messages: [raw] });
+  await deliver({ type: "notify", messages: [raw] });
   await transport.react("ABC", "👏");
   await transport.react("GONE", "👏");
   expect(last().sendMessage.mock.calls).toEqual([["1-2@g.us", { react: { text: "👏", key: raw.key } }]]);
@@ -155,7 +164,7 @@ it("keeps only the most recent 500 messages", async () => {
   const many = Array.from({ length: 501 }, (_, i) =>
     groupMessage({ key: { remoteJid: "1-2@g.us", id: `M${i}`, fromMe: false } })
   );
-  last().on.get("messages.upsert")!({ type: "notify", messages: many });
+  await deliver({ type: "notify", messages: many });
   await transport.react("M0", "👏");
   await transport.react("M500", "👏");
   expect(last().sendMessage).toHaveBeenCalledOnce();
@@ -227,4 +236,68 @@ it("treats other errors as passing, and stops for good on stop()", async () => {
 
 it("refuses to send before it has connected", async () => {
   await expect(createBaileysTransport().sendMessage("1-2@g.us", "hi")).rejects.toThrow(/isn't connected/);
+});
+
+describe("whose points a message is", () => {
+  const key = (over: Record<string, unknown>) => ({ remoteJid: "1-2@g.us", id: "K", fromMe: false, ...over });
+  const sock = { signalRepository: { lidMapping: { getLIDForPN: bl.getLIDForPN } } } as never;
+
+  it("keeps a LID as it is", async () => {
+    await expect(senderOf(sock, key({ participant: "77:3@lid", addressingMode: "lid" }))).resolves.toBe(
+      "77@lid"
+    );
+    expect(bl.getLIDForPN).not.toHaveBeenCalled();
+  });
+
+  it("uses the LID WhatsApp sent alongside a phone number, in a LID group", async () => {
+    const k = key({ participant: "233@s.whatsapp.net", participantAlt: "77@lid", addressingMode: "lid" });
+    await expect(senderOf(sock, k)).resolves.toBe("77@lid");
+  });
+
+  it("looks the LID up when WhatsApp sent only the phone number, in a LID group", async () => {
+    bl.getLIDForPN.mockResolvedValueOnce("77:2@lid");
+    const k = key({ participant: "233:5@s.whatsapp.net", addressingMode: "lid" });
+    await expect(senderOf(sock, k)).resolves.toBe("77@lid");
+    expect(bl.getLIDForPN).toHaveBeenCalledWith("233@s.whatsapp.net", { useUSync: true });
+  });
+
+  it.each([
+    ["finds nothing", () => bl.getLIDForPN.mockResolvedValueOnce(null)],
+    ["fails", () => bl.getLIDForPN.mockRejectedValueOnce(new Error("offline"))],
+  ])(
+    "falls back to the phone number, and says so without the ID, when the lookup %s",
+    async (_how, arrange) => {
+      arrange();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const k = key({ participant: "233@s.whatsapp.net", addressingMode: "lid" });
+      await expect(senderOf(sock, k)).resolves.toBe("233@c.us");
+      expect(warn).toHaveBeenCalledOnce();
+      expect(JSON.stringify(warn.mock.calls)).not.toMatch(/233/);
+    }
+  );
+
+  it("leaves a phone-number group as it is, even with a LID alongside", async () => {
+    const k = key({ participant: "233@s.whatsapp.net", participantAlt: "77@lid", addressingMode: "pn" });
+    await expect(senderOf(sock, k)).resolves.toBe("233@c.us");
+    await expect(senderOf(sock, key({}))).resolves.toBeUndefined();
+    expect(bl.getLIDForPN).not.toHaveBeenCalled();
+  });
+
+  it("delivers messages in order even when one needs a slow lookup", async () => {
+    const { messages } = await started();
+    let answer!: (lid: string) => void;
+    bl.getLIDForPN.mockImplementationOnce(() => new Promise<string>(r => (answer = r)));
+    const upsert = last().on.get("messages.upsert")!;
+    const slow = key({ participant: "233@s.whatsapp.net", addressingMode: "lid", id: "SLOW" });
+    upsert({ type: "notify", messages: [groupMessage({ key: slow })] });
+    upsert({ type: "notify", messages: [groupMessage({ key: key({ participant: "88@lid", id: "FAST" }) })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages).not.toHaveBeenCalled();
+    answer("77@lid");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(messages.mock.calls.map(([m]) => [m.id, m.senderId])).toEqual([
+      ["SLOW", "77@lid"],
+      ["FAST", "88@lid"],
+    ]);
+  });
 });

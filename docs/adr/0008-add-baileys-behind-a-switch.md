@@ -21,8 +21,10 @@ been removed.
   version that can't `require()` one.
 - Handle only live messages (`notify`), never history synced after a reconnect, so old answers can't be
   scored again.
-- Keep scores under the IDs whatsapp-web.js used: phone numbers as `…@c.us`, converted to and from
-  Baileys' `…@s.whatsapp.net`. `…@lid` IDs pass through.
+- Keep scores under the IDs whatsapp-web.js used. In a group that addresses members by LID, that's
+  the `…@lid`: take it from the message, or look it up in Baileys' LID map when WhatsApp sends only a
+  phone number. Elsewhere, phone numbers as `…@c.us`, converted to and from `…@s.whatsapp.net`.
+- Handle messages one batch at a time, so a lookup can't reorder answers.
 - Reconnect inside the adapter after a dropped connection. Hand only fatal closes (logged out, replaced,
   forbidden, device mismatch) to `bot.ts`, which exits for PM2 to restart, as before.
 - Log nothing from Baileys: its own logs contain WhatsApp IDs (C5).
@@ -38,5 +40,5 @@ been removed.
 - Reactions and quotes work only for the last 500 messages the bot has seen since it started.
 - An npm `overrides` entry points Baileys' optional `better-sqlite3` peer at the version the bot already
   uses. Baileys' SQLite login store isn't used.
-- If any player is stored under a `…@lid` ID, Baileys may report them by phone number (or the reverse).
-  Check before switching, as the guide explains.
+- If a LID lookup fails, that player's points go to a separate phone-number record. The adapter logs a
+  warning (without the ID) so it's caught early. The live group's 24 players are all stored by LID.
