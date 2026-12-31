@@ -69,7 +69,7 @@ async function replyLikeAPerson(msg: IncomingMessage, out: string | core.Post): 
   await sendToGroup(text, { mentions });
 }
 
-async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "review" | "emoji"): Promise<void> {
+async function post(out: Outgoing, heartbeat?: "morning" | "riddle" | "wordsearch" | "emoji"): Promise<void> {
   if (!out || !GROUP_ID) return;
   const { text, mentions } = asPost(out);
   await sendToGroup(text, { mentions });
@@ -195,6 +195,7 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
   if (command === "!streak") return replyLikeAPerson(msg, core.streak(senderId));
   if (command === "!schedule") return replyLikeAPerson(msg, core.schedule());
   if (command === "!today" || command === "!puzzle") return replyLikeAPerson(msg, core.todayPuzzle());
+  if (command === "!words") return replyLikeAPerson(msg, core.words());
   if (command === "!commands") return replyLikeAPerson(msg, core.commands());
   if (command === "!help") return replyLikeAPerson(msg, core.help());
 
@@ -205,6 +206,8 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
     if (body === "!reveal") return post(await core.reveal());
     if (body === "!review") return post(await core.newReview());
     if (body === "!closereview") return post(await core.closeReview());
+    if (body === "!wordsearch") return post(await core.newWordSearch());
+    if (body === "!closewordsearch") return post(await core.closeWordSearch());
     if (body === "!riddle") return post(await core.newRiddle());
     if (body === "!closeriddle") return post(await core.closeRiddle());
     if (body === "!emoji") return post(await core.newEmojiGame());

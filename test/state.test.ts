@@ -46,6 +46,8 @@ describe("state", () => {
       storiesUsed: [],
       riddle: null,
       riddlesUsed: [],
+      wordSearch: null,
+      wordSearchesUsed: [],
       scores: {},
     });
   });
@@ -173,4 +175,34 @@ it("loads a game saved before Wrapped without adding fictional history", () => {
   delete s.wrapped;
   seedState(s);
   expect(state.load().wrapped).toBeUndefined();
+});
+
+it("loads a game saved before the Word Search", () => {
+  const { wordSearch: _game, wordSearchesUsed: _used, ...before } = state.load();
+  seedState(before);
+  expect(state.load()).toMatchObject({ wordSearch: null, wordSearchesUsed: [] });
+});
+
+it("loads a Word Search saved before anyone found a word, without the found list", () => {
+  seedState({
+    ...state.load(),
+    wordSearch: {
+      theme: "Psalm 23",
+      grid: ["LORD"],
+      words: [
+        {
+          word: "LORD",
+          cells: [
+            [0, 0],
+            [0, 1],
+            [0, 2],
+            [0, 3],
+          ],
+        },
+      ],
+      postedAt: 1,
+      closed: false,
+    },
+  });
+  expect(state.load().wordSearch?.found).toEqual([]);
 });

@@ -144,23 +144,25 @@ ten minutes before each scheduled game when applicable.
 | 7:00 AM | Morning Scripture opens. The first correct reply wins. |
 | 10:00 AM–noon | Bible Riddle asks players to identify a person, place or answer from a clue. |
 | Noon | If the morning puzzle is unsolved, the first extra hint ends the speed bonus. |
-| 2:00–5:00 PM | Midday Review brings back a previous morning verse. |
+| 2:00–5:00 PM | Word Search hides words about a passage or story in a letter grid. |
 | 6:00 PM | If the morning puzzle is still unsolved, the bot names the book. |
 | 7:00–8:00 PM | Emoji Bible asks players to name the story behind the emoji. |
 | 9:00 PM | The bot reveals the morning answer if nobody solved it. |
 | Sunday, 8:05 PM | Weekly standings |
 | December 31, 8:00 PM | Season finale |
 
-Bible Riddle and Emoji Bible each need an optional sheet tab. Midday Review
-starts when at least 10 distinct earlier references are eligible. It excludes
-the most recent 14 puzzles, today's reference and verses removed from the sheet.
+Bible Riddle, Word Search and Emoji Bible each need an optional sheet tab.
+The Word Search tab has the columns `Theme`, `Reference` (optional) and `Words`
+(4–10 comma-separated words of 3–10 letters; spaces are removed, so "Holy Spirit"
+becomes HOLYSPIRIT). The Midday Review is no longer scheduled; an admin can still
+run one with `!review`.
 
 ### Scoring
 
-| First correct answer | Morning Scripture | Midday Review |
+| First correct answer | Morning Scripture | Midday Review (admin only) |
 | --- | ---: | ---: |
-| Reference and decoded words | 10 | 5 |
-| Reference only | 6 | 3 |
+| Reference and decoded words | 10 | 7 |
+| Reference only | 6 | 4 |
 | Decoded words only | 3 | 2 |
 
 - **Speed bonus** — The morning winner earns an extra 5 points within 30 minutes,
@@ -171,7 +173,13 @@ the most recent 14 puzzles, today's reference and verses removed from the sheet.
   five consecutive words from the verse. The puzzle stays open.
 - **Late solves** — The next three different morning solvers earn 1 point each.
   Later correct solves still count toward streaks.
-- **Bible Riddle and Emoji Bible** — The first correct answer earns 3 and 2 points,
+- **Word Search** — Each hidden word earns 2 points for the first person to send
+  it, and whoever finds the last word gets 2 more. Only one new word counts per
+  message: if a message lists several, the first unfound one counts and the
+  player is told the rest didn't. A message counts only if every word in it is a
+  hidden word or filler like "found" or "it's", so chat that mentions a word
+  doesn't. No AI is involved.
+- **Bible Riddle and Emoji Bible** — The first correct answer earns 5 and 4 points,
   respectively. Direct matches win immediately. For descriptions, the bot checks
   the proposed identity and the original guess against [approved sheet evidence](docs/runbooks/monitoring.md#descriptive-answers).
   An AI judgment alone cannot award points or close either game.
@@ -183,6 +191,7 @@ the most recent 14 puzzles, today's reference and verses removed from the sheet.
 | Send in the group | What you get |
 | --- | --- |
 | `!today` or `!puzzle` | Today's puzzle, hints and result |
+| `!words` | Today's Word Search grid and the words found so far |
 | `!schedule` | Game times |
 | `!leaderboard` or `!week` | Season or weekly standings |
 | `!me` or `!streak` | Your stats and badges or your current streak |
@@ -195,6 +204,7 @@ run them. Use the [simulator](#trying-it-without-whatsapp) for practice.
 | --- | --- |
 | Morning Scripture | `!new`, `!grouphint`, `!reveal` |
 | Bible Riddle | `!riddle`, `!closeriddle` |
+| Word Search | `!wordsearch`, `!closewordsearch` |
 | Midday Review | `!review`, `!closereview` |
 | Emoji Bible | `!emoji`, `!closeemoji` |
 
@@ -274,7 +284,7 @@ Edit the new `.env` using [the settings example](.env.example) as a reference.
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Claude API key |
 | `SHEET_CSV_URL` | Published morning verses CSV |
-| `STORIES_CSV_URL`, `RIDDLES_CSV_URL` | Separate published CSV links. Leave either blank to disable that game. |
+| `STORIES_CSV_URL`, `RIDDLES_CSV_URL`, `WORDSEARCH_CSV_URL` | Separate published CSV links. Leave any blank to disable that game. |
 | `TZ_NAME` | Church time zone, such as `America/New_York` (default) or `Africa/Accra` |
 | `GROUP_ID` | Leave blank for the first login. Set it in step 4. |
 | `ADMIN_ID` | Optional exact WhatsApp sender ID for the admin. Leave blank to disable admin commands. |

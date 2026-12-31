@@ -34,9 +34,9 @@ Each file imports only from the rows below it:
 | `transport/` | `transport/`, `whatsapp-web.js` (`puppeteer.ts` only), `@whiskeysockets/baileys` (`baileys.ts` only), `qrcode-terminal` (both adapters) |
 | `jobs.ts` | `core.ts`, `state.ts` |
 | `scheduler.ts` | `db.ts`, `schedule.ts`, `domain/` |
-| `core.ts` | `decide.ts`, `answers.ts`, `replies.ts`, the helpers, the outside world, `domain/` |
-| `decide.ts` | `answers.ts`, the helpers, `domain/` |
-| `answers.ts`, `replies.ts` | the helpers, the outside world, `domain/` |
+| `core.ts` | `decide.ts`, `answers.ts`, `wordsearch.ts`, `replies.ts`, the helpers, the outside world, `domain/` |
+| `decide.ts` | `answers.ts`, `wordsearch.ts`, the helpers, `domain/` |
+| `answers.ts`, `wordsearch.ts`, `replies.ts` | the helpers, the outside world, `domain/` |
 | helpers: `players.ts`, `format.ts`, `schedule.ts` | `state.ts` types, `domain/` |
 | `bible.ts` (reads `assets/kjv.json`) | `logger.ts`, `domain/` |
 | outside world: `ai.ts`, `sheet.ts`, `state.ts`, `config.ts` | each other, `domain/` |
@@ -45,7 +45,7 @@ Each file imports only from the rows below it:
 `test/transport-boundary.test.ts` checks that each WhatsApp library is loaded only by its adapter.
 `types.ts` can be imported by anything. No import cycles. Nothing imports `core.ts` except the entry points, `jobs.ts` and the tests.
 Only `core.ts` runs the `inOrder` queue (I2). Functions elsewhere that save state, such as the
-`decide()` and the handlers in `answers.ts`, are called only from inside it, and say so at the top of their file.
+`decide()` and the handlers in `answers.ts` and `wordsearch.ts`, are called only from inside it, and say so at the top of their file.
 
 ## 4. Refactors don't change behaviour
 

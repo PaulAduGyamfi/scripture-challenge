@@ -17,9 +17,11 @@ import {
   startsVerse,
 } from "./domain/matching";
 import { answersRiddle } from "./domain/riddle-matching";
+import { guessedWord } from "./domain/wordsearch";
 import type { Reply } from "./format";
 import type { EmojiGame, RiddleGame, State } from "./state";
 import type { Guess, Scripture } from "./types";
+import { findWord } from "./wordsearch";
 
 export interface Incoming {
   senderId: string;
@@ -59,7 +61,9 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
   const review = s.review && !s.review.closed ? s.review : null;
   const game = s.emojiGame && dayKey(s.emojiGame.postedAt) === dayKey(sentAt) ? s.emojiGame : null;
   const riddle = s.riddle && dayKey(s.riddle.postedAt) === dayKey(sentAt) ? s.riddle : null;
-  if (!today && !review && !game && !riddle) return nothing;
+  const ws = s.wordSearch;
+  const search = ws && !ws.closed && dayKey(ws.postedAt) === dayKey(sentAt) ? ws : null;
+  if (!today && !review && !game && !riddle && !search) return nothing;
 
   const parsed = today || review ? parseReference(text) : null;
   const guess = parsed ?? found.reference?.guess ?? null;
@@ -85,6 +89,17 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
     (startsVerse(text, today.clue) || quotesVerse(text, today.text))
   ) {
     return { reply: onTrackAnswer(s, senderId, senderName, sentAt) };
+  }
+  // Word Search: only messages made of hidden words (and a little filler), one word counted per message
+  if (search) {
+    const hidden = search.words.map(w => w.word);
+    const hit = guessedWord(
+      text,
+      hidden,
+      search.found.map(f => f.word)
+    );
+    if (hit === "already") return react("👏");
+    if (hit) return { reply: findWord(s, search, hit.word, hit.others, senderId, senderName, sentAt) };
   }
   // Today's review, even once it's closed, so a late right answer gets 👏, not 🤔
   const lastReview = s.review && dayKey(s.review.verse.postedAt) === dayKey(sentAt) ? s.review : null;

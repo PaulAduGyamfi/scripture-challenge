@@ -9,9 +9,10 @@ export const SCHEDULE = {
   riddle: "0 10 * * *",
   closeRiddle: "0 12 * * *",
   hint: "0 12 * * *",
-  reviewSoon: "50 13 * * *",
-  review: "0 14 * * *",
-  closeReview: "0 17 * * *",
+  wordSearchSoon: "50 13 * * *",
+  wordSearch: "0 14 * * *",
+  closeWordSearch: "0 17 * * *",
+  closeReview: "0 17 * * *", // the Midday Review is off the schedule; this closes one an admin starts
   bookHint: "0 18 * * *",
   emojiSoon: "50 18 * * *",
   emoji: "0 19 * * *",
@@ -32,8 +33,9 @@ export const CATCH_UP_MIN: Record<Slot, number> = {
   riddle: 90, // open for 2 hours
   closeRiddle: 120,
   hint: 120,
-  reviewSoon: 5,
-  review: 120,
+  wordSearchSoon: 5,
+  wordSearch: 120, // open for 3 hours
+  closeWordSearch: 120,
   closeReview: 120,
   bookHint: 120,
   emojiSoon: 5,

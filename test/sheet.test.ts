@@ -172,3 +172,46 @@ it("reads optional semicolon-separated evidence from either game", async () => {
     ]);
   }
 });
+
+describe("loadWordSearches", () => {
+  const TAB = [
+    "Theme,Reference,Words",
+    '"The Lord is my shepherd",Psalm 23,"Shepherd, green pastures, waters, cup, oil"',
+    'David and Goliath,,"David, Goliath, sling, stones, Holy Spirit, giant, I"', // "I" is too short
+    'Too few,,"one, two, three"', // skipped: under 4 words
+    ',Psalm 1,"tree, river, fruit, leaf"', // skipped: no theme
+  ].join("\n");
+
+  it("reads the WordSearch tab, turning each word into grid letters", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    vi.stubGlobal("fetch", respond(TAB));
+    const { loadWordSearches } = await freshSheet();
+    expect(await loadWordSearches()).toEqual([
+      {
+        theme: "The Lord is my shepherd",
+        reference: "Psalm 23",
+        words: ["SHEPHERD", "WATERS", "CUP", "OIL"], // GREENPASTURES is too long for the grid
+      },
+      {
+        theme: "David and Goliath",
+        reference: undefined,
+        words: ["DAVID", "GOLIATH", "SLING", "STONES", "HOLYSPIRIT", "GIANT"],
+      },
+    ]);
+  });
+
+  it("returns nothing when there's no WordSearch tab", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    const { loadWordSearches } = await freshSheet();
+    expect(await loadWordSearches()).toEqual([]);
+  });
+
+  it("keeps the last good copy when the tab can't be downloaded", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    vi.stubGlobal("fetch", respond(TAB));
+    const { loadWordSearches } = await freshSheet();
+    const first = await loadWordSearches();
+    vi.stubGlobal("fetch", respond("", 500));
+    expect(await loadWordSearches()).toEqual(first);
+  });
+});

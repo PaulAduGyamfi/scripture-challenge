@@ -42,7 +42,7 @@ describe("dueSlot", () => {
   it("never opens a game at or after its closing time", () => {
     for (const [open, close] of [
       ["riddle", "closeRiddle"],
-      ["review", "closeReview"],
+      ["wordSearch", "closeWordSearch"],
       ["emoji", "closeEmoji"],
     ] as const) {
       const opens = slotTime(SCHEDULE[open], at(3, 4))!;

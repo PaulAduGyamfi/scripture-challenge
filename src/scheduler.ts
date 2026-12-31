@@ -14,7 +14,7 @@ export type Outgoing = string | Post | null;
 export interface Job {
   prepare: () => Outgoing | Promise<Outgoing>; // plays the game's part and returns what to post
   lastPosted?: () => number | undefined; // for a new game: when the saved one was posted
-  heartbeat?: "morning" | "riddle" | "review" | "emoji";
+  heartbeat?: "morning" | "riddle" | "wordsearch" | "emoji";
 }
 export interface Options {
   jobs: Record<Slot, Job>;
