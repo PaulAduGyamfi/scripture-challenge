@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { passageOf } from "../src/bible";
 import { isChatter } from "../src/domain/chatter";
 import { verifyInterpretation } from "../src/domain/evidence";
 import { findBook, mightBeReference, namesStory, parseReference } from "../src/domain/matching";
@@ -18,7 +19,11 @@ const AT_ONCE = 4; // gentle on the API key the live bot also uses
 const MAX_API_ERRORS = 3;
 
 const Base = { id: z.string().min(1), message: z.string().min(1), expected: z.string() };
-const answers = { answers: z.array(z.string()).min(1), evidence: z.array(z.string()).default([]) };
+const answers = {
+  answers: z.array(z.string()).min(1),
+  evidence: z.array(z.string()).default([]),
+  reference: z.string().optional(),
+};
 const Row = z.discriminatedUnion("game", [
   z.object({ ...Base, game: z.literal("verse") }),
   z.object({
@@ -70,9 +75,9 @@ function labelError(row: Row): string | null {
     return label === "not_a_guess" || verseLabel(label)
       ? null
       : 'expected must be a reference like "John 3:16", or "not_a_guess"';
-  return ["win", "wrong", "not_a_guess"].includes(label)
+  return ["win", "close", "wrong", "not_a_guess"].includes(label)
     ? null
-    : 'expected must be "win", "wrong" or "not_a_guess"';
+    : 'expected must be "win", "close", "wrong" or "not_a_guess"';
 }
 
 // Errors name the line, never its content
@@ -129,11 +134,15 @@ async function evaluateVerse(row: Row, ai: Ai): Promise<Result> {
 }
 
 async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Promise<Result> {
-  const puzzle = row.context.puzzle!;
+  const passage = passageOf(row.context.puzzle!.reference);
+  const puzzle = { ...row.context.puzzle!, game: row.game, passage };
   const { message } = row;
   const label = row.expected.trim();
   const guess = await readReference(message, ai);
-  const direct = (row.game === "riddle" ? answersRiddle : namesStory)(message, puzzle.answers);
+  const direct =
+    row.game === "riddle"
+      ? answersRiddle(message, puzzle.answers)
+      : namesStory(message, puzzle.answers, passage);
   let got: string = guess ? "wrong" : "not_a_guess"; // a verse reference gets 🤔
   let namedIt = false;
   if (direct) got = "win";
@@ -145,13 +154,15 @@ async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Pro
     const judgment = verifyInterpretation(message, puzzle, result);
     got = judgment === "verified" ? "win" : judgment;
     // Without evidence, "unverified" can only mean the AI named an accepted answer
-    namedIt = verifyInterpretation(message, { answers: puzzle.answers }, result) === "unverified";
+    namedIt =
+      verifyInterpretation(message, { game: row.game, answers: puzzle.answers }, result) === "unverified";
   }
   if (got === "win") return { got, problem: label === "win" ? null : "false win" };
   if (label === "win")
     return { got, problem: namedIt ? "missed: no matching evidence" : "missed: AI didn't understand" };
-  // Players only see a difference between 🤔 and nothing
-  return { got, problem: (label === "wrong") === (got === "wrong") ? null : "wrong reaction" };
+  // Players only see 🤔, 👀 or nothing
+  const shown = (outcome: string) => (["wrong", "close"].includes(outcome) ? outcome : "nothing");
+  return { got, problem: shown(label) === shown(got) ? null : "wrong reaction" };
 }
 
 export function evaluateRow(row: Row, ai: Ai): Promise<Result> {

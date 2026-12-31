@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { isAnswerAttempt } from "../src/domain/answer-intent";
 import { namesStory } from "../src/domain/matching";
 
 it.each([
@@ -27,4 +28,9 @@ it("keeps paired names and explicit sheet aliases", () => {
   expect(namesStory("David and Goliath", ["David and Goliath"])).toBe(true);
   expect(namesStory("the builder of the ark", ["Noah", "builder of the ark"])).toBe(true);
   expect(namesStory("stones", ["five smooth stones"])).toBe(false);
+});
+
+it("tells taking an answer back from explaining a dream", () => {
+  expect(isAnswerAttempt("Noah I meant Moses")).toBe(false);
+  expect(isAnswerAttempt("Joseph explained what the dream meant")).toBe(true);
 });

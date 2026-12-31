@@ -74,6 +74,18 @@ const answerCases = [
   ["noah", "wrong", chat, "win", "false win"],
   ["John 5:2", "wrong", says("Noah"), "wrong", null],
 ] as const;
+const cupbearer = (message: string, expected: string) => ({
+  ...emoji(message, expected),
+  context: {
+    puzzle: {
+      story: "x",
+      emoji: "⛓️",
+      answers: ["cupbearer and baker"],
+      evidence: [],
+      reference: "Genesis 40",
+    },
+  },
+});
 const verseCases = [
   ["john three sixteen", "John 3:16", john(16), "John 3:16", null],
   ["john three seventeen", "John 3:16-17", john(17), "John 3:17", null],
@@ -89,6 +101,16 @@ describe("scoring", () => {
       create.mockResolvedValue(reply(aiSays));
       expect(await evaluateRow(row(message, label), ai)).toEqual({ got, problem });
     });
+
+  it.each([
+    ["Joseph", "close", "close", null],
+    ["Joseph", "wrong", "close", "wrong reaction"],
+    ["Moses", "close", "wrong", "wrong reaction"],
+    ["the baker and the butler", "win", "win", null],
+  ])("scores 👀: %s as %s", async (message, label, got, problem) => {
+    create.mockResolvedValue(reply(says("someone")));
+    expect(await evaluateRow(cupbearer(message, label), ai)).toEqual({ got, problem });
+  });
 
   it.each(verseCases)("verse: %s as %s", async (message, label, aiSays, got, problem) => {
     create.mockResolvedValue(reply(aiSays));

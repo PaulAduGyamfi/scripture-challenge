@@ -30,10 +30,11 @@ function externalEvent(record: Record<string, unknown>) {
           "deterministic",
           "ignored",
         ]),
-        verdict: category(record.verdict, ["win", "late", "onTrack", "wrong", "ignored", "error"]),
+        verdict: category(record.verdict, ["win", "late", "onTrack", "close", "wrong", "ignored", "error"]),
         verification: category(record.verification, [
           "verified",
           "unverified",
+          "close",
           "ambiguous",
           "wrong",
           "not_a_guess",

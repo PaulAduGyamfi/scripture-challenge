@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { logger } from "../src/logger";
+import { keyWords } from "../src/domain/words";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Fake the Anthropic SDK so tests never call the real API (or need a key)
@@ -196,10 +198,25 @@ describe("judge reply format", () => {
         schema: {
           type: "object",
           properties: {
-            intent: { type: "string", enum: ["answer", "ambiguous", "not_a_guess"] },
+            reading: { type: "string" },
+            intent: { type: "string", enum: ["answer", "several_guesses", "not_a_guess"] },
             candidate: { type: ["string", "null"] },
+            passages: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  book: { type: "string" },
+                  chapter: { type: "integer" },
+                  from: { type: "integer" },
+                  to: { type: "integer" },
+                },
+                required: ["book", "chapter", "from", "to"],
+                additionalProperties: false,
+              },
+            },
           },
-          required: ["intent", "candidate"],
+          required: ["reading", "intent", "candidate", "passages"],
           additionalProperties: false,
         },
       },
@@ -207,13 +224,65 @@ describe("judge reply format", () => {
   });
 
   it.each([
-    ["ambiguous", null],
-    ["not_a_guess", null],
-    ["ambiguous", "Noah"],
-    ["not_a_guess", "Noah"],
-  ])("reads %s and drops candidate %j", async (intent, candidate) => {
-    claudeSays(JSON.stringify({ intent, candidate }));
+    ["several_guesses", null, "ambiguous"],
+    ["not_a_guess", null, "not_a_guess"],
+    ["several_guesses", "Noah", "ambiguous"],
+    ["not_a_guess", "Noah", "not_a_guess"],
+  ])("reads %s and drops candidate %j", async (said, candidate, intent) => {
+    claudeSays(JSON.stringify({ intent: said, candidate }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
+  });
+
+  // Otherwise the eval only shows that the AI can copy an example
+  it("has no guess from the eval among the examples in its prompt", async () => {
+    claudeSays(JSON.stringify({ intent: "not_a_guess" }));
+    await judgeRiddleGuess("the boat builder", noah);
+    const words = (text: string) => keyWords(text).sort().join(" ");
+    const system: string = create.mock.calls[0]?.[0].system;
+    const examples = [...system.matchAll(/"([^"{}]+)"/g)].map(m => words(m[1]!)).filter(Boolean);
+    expect(examples.length).toBeGreaterThan(5);
+    const rows = readFileSync("evals/golden.jsonl", "utf8").trim().split(/\r?\n/);
+    const golden = rows
+      .map(line => JSON.parse(line) as { id: string; game: string; message: string })
+      .filter(r => r.game === "riddle" || r.game === "emoji");
+    expect(golden.filter(r => examples.includes(words(r.message))).map(r => r.id)).toEqual([]);
+  });
+
+  it("leaves room for a long story and drops the AI's notes", async () => {
+    claudeSays(
+      JSON.stringify({ reading: "Noah built the boat", intent: "answer", candidate: "Noah", passages: [] })
+    );
+    expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({
+      intent: "answer",
+      candidate: "Noah",
+      passages: [],
+    });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({ max_tokens: 800 });
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("temperature"); // the API refuses it
+  });
+
+  it("reads the passages, dropping unknown books and verses that run backwards", async () => {
+    const passages = [
+      { book: "gen", chapter: 6, from: 9, to: 22 },
+      { book: "Hezekiah", chapter: 1, from: 1, to: 2 },
+      { book: "Genesis", chapter: 7, from: 9, to: 2 },
+    ];
+    claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
+    expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({
+      intent: "answer",
+      candidate: "Noah",
+      passages: [{ book: "Genesis", chapter: 6, from: 9, to: 22 }],
+    });
+  });
+
+  it.each([
+    [{ book: "Genesis", chapter: 0, from: 1, to: 2 }],
+    [{ book: "Genesis", chapter: 6 }],
+    ["Genesis 6"],
+    "Genesis 6",
+  ])("fails closed on passages %j", async passages => {
+    claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
+    expect(await judgeRiddleGuess("the boat builder", noah)).toBe("not_a_guess");
   });
 
   it.each([null, "", "  ", "a".repeat(121)])(
@@ -291,7 +360,7 @@ describe("AI_JUDGING switch", () => {
     vi.stubEnv("AI_JUDGING", value);
     claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah" }));
     expect(await judgeStoryGuess(PLAYER_TEXT, jonah)).toEqual({ intent: "answer", candidate: "Noah" });
-    claudeSays(JSON.stringify({ intent: "ambiguous" }));
+    claudeSays(JSON.stringify({ intent: "several_guesses" }));
     expect(await judgeRiddleGuess(PLAYER_TEXT, noah)).toEqual({ intent: "ambiguous" });
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1]?.[0].messages[0].content).toBe(

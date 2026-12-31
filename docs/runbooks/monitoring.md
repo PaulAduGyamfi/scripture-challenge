@@ -228,14 +228,24 @@ of the same answer. Avoid generic fragments, guesses with multiple meanings and 
 | Peter, Simon Peter | denied Jesus three times; walked on water toward Jesus |
 | Jonah | spent three days in the fish; fled from the call to Nineveh |
 
+Many descriptions don't need Evidence if the row has a `Reference`, such as `Matthew 14:13-21; Mark 6:30-44`.
+The AI says which verses a guess describes, and code compares them with the `Reference` and checks the player's
+words against those verses. **Give the verses of the story, not just the chapter.** For `John 2`, code has to work
+out which part of the chapter is the wedding, and can only do that if words of the listed answer, such as "Cana",
+are in the verses the AI gives. A wrong `Reference` makes good descriptions miss.
+
 The game copies these fields at posting time. Direct guesses still work without evidence.
 For unmatched guesses the interpreter receives only the game and the guess, never the clue or the answer.
-The candidate must match a listed identity and the original guess must match an entire
+To win by Evidence, the candidate must match a listed identity and the original guess must match an entire
 evidence phrase after limited normalization. Common introductions, articles, punctuation,
 some number spellings and a few synonyms are handled. Each phrase needs at least two
-words after normalization. List additional phrasings explicitly. A missing phrase, ambiguous
-interpretation, disabled judge or API failure cannot award a descriptive win.
+words after normalization. An ambiguous interpretation, disabled judge or API failure cannot award a descriptive win.
 Set `AI_JUDGING=off` to keep only direct matches.
+
+A judged guess gets 👀 instead of 🤔 when it's right but too broad ("Joseph" for a story in Genesis 40, "sinew"
+for the sinew of the thigh), or when the AI found the right story but the player's words don't prove it. It earns nothing, and is logged as `close`. To let one word win, add it
+to that row's `Answers`. A message holding the whole answer among other names never gets 👀, so
+listing names can't be used to find the answer.
 
 ## Evaluating changes
 
@@ -262,7 +272,7 @@ An `ai_function` outcome of `capped` means the daily limit (`MAX_DAILY_AI_CALLS`
 The bot also logs one `ai_cap` warning that day.
 
 For hosted metrics add a message label named `verification` from the field of the same name.
-Count wins with verification `verified` separately from direct wins. Track `ambiguous`,
+Count wins with verification `verified` separately from direct wins. Track `close`, `ambiguous`,
 `unverified`, `wrong` and `not_a_guess` by path. Count cost from ai_request only.
 A rising unverified rate warrants reviewing coverage. These counts cannot identify actual
 false negatives without independent labels. Recreate reported misses as synthetic fixtures

@@ -1,4 +1,5 @@
 import { isAnswerAttempt } from "./answer-intent";
+import { canonical, joinWords, keyWords, type Passage, countsFit } from "./words";
 import { BOOKS, type Book, type Guess, type Scripture } from "../types";
 
 const ALIASES: Record<string, Book> = {
@@ -275,20 +276,43 @@ export function quotesVerse(message: string, text: string, run = 5): boolean {
 
 const SMALL_WORDS = new Set(["the", "a", "an", "and", "of", "in", "on", "to", "his", "her"]);
 
+// "He says don't forget me" is part of telling the story, not a "no" to the answer. Only trusted after the answer.
+const TOLD_NO =
+  /\b(he|she|they|says|saying) (?:do|does|did)(?:n['’]?t| not) (?!say|think|know|believe|agree|mean|guess|accept|count|fit|work)/gi;
+
 // Emoji Bible: true if the message names the story. Every important word of one answer must
 // appear ("goliath" or "david and goliath"), with extra chatter around it. Typos are only forgiven
 // in names of 6+ letters, because short Bible names are often one letter apart (abel/babel, dagon/dragon).
-export function namesStory(message: string, answers: string[]): boolean {
-  if (!isAnswerAttempt(message)) return false;
-  const plain = (t: string) => words(t.replace(/['’]s\b/gi, "")); // "noah's ark" -> noah, ark
+// With the story's passage, details from the same story can be added: "Joseph and the cupbearer and the baker".
+export function namesStory(message: string, answers: string[], passage: Passage | null = null): boolean {
+  const plain = (t: string) => words(joinWords(t).replace(/['’]s\b/gi, "")); // "noah's ark" -> noah, ark
+  const same = (s: string, w: string) =>
+    s === `${w}s` || w === `${s}s` || canonical(s) === canonical(w) || closeEnough(s, w, 6); // noahs = noah
   const said = plain(message);
+  if (passage && !countsFit(message, answers, passage)) return false; // "Rahab hiding 12 spies"
   return answers.some(answer => {
     const needed = plain(answer).filter(w => !SMALL_WORDS.has(w));
-    const same = (s: string, w: string) => s === `${w}s` || w === `${s}s` || closeEnough(s, w, 6); // noahs = noah
-    // Each side of a pair must contribute to the same listed answer.
-    const parts = message.split(/\band\b|&/i);
-    if (parts.length > 1 && !parts.every(part => plain(part).some(s => needed.some(w => same(s, w)))))
+    if (!needed.length || !needed.every(w => said.some(s => same(s, w)))) return false;
+    if (!isAnswerAttempt(passage ? withoutToldNo(message, t => needed.some(w => same(t, w))) : message))
       return false;
-    return needed.length > 0 && needed.every(w => said.some(s => same(s, w)));
+    // Each side of a pair must contribute to the same listed answer, or tell more of its story.
+    const parts = message.split(/\band\b|&/i);
+    return (
+      parts.length === 1 ||
+      parts.every(part => plain(part).some(s => needed.some(w => same(s, w))) || tellsMore(part, passage))
+    );
   });
+}
+
+function withoutToldNo(message: string, isAnswer: (word: string) => boolean): string {
+  let end = 0;
+  for (const m of message.matchAll(/[a-z]+/gi)) if (isAnswer(m[0].toLowerCase())) end = m.index + m[0].length;
+  return message.slice(0, end) + message.slice(end).replace(TOLD_NO, "$1 ");
+}
+
+// Another detail of the same story, not another guess: every meaningful word must be in the passage, so
+// "the burning bush and the golden calf" is two guesses.
+function tellsMore(part: string, passage: Passage | null): boolean {
+  const key = keyWords(part);
+  return !!passage && key.length > 0 && key.every(w => passage.words.has(w));
 }

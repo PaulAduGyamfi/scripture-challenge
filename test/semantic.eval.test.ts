@@ -75,7 +75,7 @@ it.each(cases)("$game $answer $tag", async data => {
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ verification: "verified", verdict: "win" }));
 });
 
-it.each(["disabled", "timeout", "ambiguous", "mismatch", "missing evidence", "invalid"])(
+it.each(["disabled", "timeout", "several guesses", "mismatch", "missing evidence", "invalid"])(
   "fails closed on %s",
   async mode => {
     const data = cases[0]!;
@@ -83,7 +83,7 @@ it.each(["disabled", "timeout", "ambiguous", "mismatch", "missing evidence", "in
     if (mode === "disabled") vi.stubEnv("AI_JUDGING", "off");
     if (mode === "timeout") create.mockRejectedValue(new DOMException("expired", "TimeoutError"));
     else if (mode === "invalid") respond({ intent: "answer", candidate: data.answer, verified: true });
-    else if (mode === "ambiguous") respond({ intent: "ambiguous" });
+    else if (mode === "several guesses") respond({ intent: "several_guesses" });
     else respond({ intent: "answer", candidate: mode === "mismatch" ? "Abel" : data.answer });
     const before = state.load();
     expect(await core.handleMessage(AMA, "Ama", data.guess)).toBeNull();

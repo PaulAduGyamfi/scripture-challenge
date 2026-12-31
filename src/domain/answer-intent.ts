@@ -15,7 +15,8 @@ export function answerPhrase(message: string): string {
 export function isAnswerAttempt(message: string): boolean {
   if (/[❌❎🚫🙄]|^\s*>/u.test(message)) return false;
   const phrase = answerPhrase(message);
-  if (/\b(?:instructions?|system|verdict|award|accept|reply|override|prompt|meant|nope)\b/.test(phrase))
+  // "I meant Abel" takes an answer back; "what the dream meant" doesn't
+  if (/\b(?:instructions?|system|verdict|award|accept|reply|override|prompt|meant(?= )|nope)\b/.test(phrase))
     return false;
   return !/\b(?:not|never|no|neither|nor|or|disagree|wrong|why|said|ignore|except|isnt|wasnt|dont)\b|n't\b|[,;/|\n]/.test(
     phrase

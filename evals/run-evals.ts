@@ -50,13 +50,33 @@ export interface CaseResult {
 }
 
 export async function scoreGuess(row: Row, ai: Ai): Promise<CaseResult> {
-  const { got, problem } = await evaluateRow(row, ai);
+  // What the AI answered, to explain a miss. Golden rows are made up, so this is no player's text.
+  let answer: unknown;
+  const noted =
+    <A extends unknown[], R>(ask: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      const result = await ask(...args);
+      answer = result;
+      return result;
+    };
+  const { got, problem } = await evaluateRow(row, {
+    ...ai,
+    judgeRiddleGuess: noted(ai.judgeRiddleGuess),
+    judgeStoryGuess: noted(ai.judgeStoryGuess),
+  });
+  // Plain "not_a_guess" is what src/ai.ts gives when a reply can't be read, for example because it was cut short
+  const said =
+    answer === "not_a_guess"
+      ? "; the AI's reply couldn't be read"
+      : answer
+        ? `; the AI said ${JSON.stringify(answer)}`
+        : "";
   return {
     id: row.id,
     kind: "guess",
-    problem: problem && `${problem} (expected ${row.expected}, got ${got})`,
+    problem: problem && `${problem} (expected ${row.expected}, got ${got}${said})`,
     falsePositive: problem === "false win" || problem === "wrong reference",
-    negative: ["wrong", "not_a_guess"].includes(row.expected),
+    negative: ["close", "wrong", "not_a_guess"].includes(row.expected),
   };
 }
 
@@ -120,12 +140,21 @@ async function main(): Promise<boolean> {
   const ai = await import("../src/ai");
   const { logger } = await import("../src/logger");
   const usage: Usage = { latencies: [], cost: 0, apiErrors: 0 };
+  const reasons = new Set<string>();
   logger.info = (event: unknown) => {
-    const e = event as { event?: string; outcome?: string; latencyMs?: number; estimatedCostUsd?: number };
+    const e = event as {
+      event?: string;
+      outcome?: string;
+      latencyMs?: number;
+      estimatedCostUsd?: number;
+      error?: string;
+    };
     if (e.event !== "ai_request") return;
     usage.latencies.push(e.latencyMs ?? 0);
     usage.cost += e.estimatedCostUsd ?? 0;
-    if (e.outcome === "error") usage.apiErrors++;
+    if (e.outcome !== "error") return;
+    usage.apiErrors++;
+    reasons.add(e.error ?? "unknown");
   };
 
   const jobs = [
@@ -158,6 +187,8 @@ async function main(): Promise<boolean> {
   });
   for (const r of results.filter(({ problem }) => problem).sort((a, b) => a.id.localeCompare(b.id)))
     console.log(`  ${r.id}: ${r.problem}`);
+  if (reasons.size) console.log(`  API errors: ${[...reasons].join(", ")}`);
+  if (s.scored < s.total) console.log("  Stopped early after too many API errors, so this isn't a score");
   console.log(s.passed ? "PASS" : "FAIL");
   return s.passed;
 }

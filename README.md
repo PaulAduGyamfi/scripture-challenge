@@ -52,7 +52,7 @@ flowchart LR
   D -->|no| F{"Everyday chat?"}
   F -->|yes| X["Ignored, no AI call"]
   F -->|no| A["Claude, outside the queue<br/>player text fenced"]
-  A --> V{"Deterministic check<br/>against the verse or<br/>sheet evidence"}
+  A --> V{"Deterministic check<br/>against the verse, sheet<br/>evidence or Bible passage"}
   V -->|verified| Q
   V -->|not verified| X
 ```
@@ -249,7 +249,8 @@ listed answer is the one the bot reveals.
 
 For both tabs, separate accepted alternatives with commas in one `Answers` cell.
 The matcher tolerates some spelling variations. Include descriptions you want
-to accept, as in the Noah example. `Reference` is optional.
+to accept, as in the Noah example. `Reference` is optional, but with it more descriptions
+can win. Give the verses of the story if its chapter has others, such as `Luke 15:11-32`.
 
 ### 2. Install the bot
 

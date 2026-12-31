@@ -9,6 +9,7 @@ import {
   summarize,
   type CaseResult,
 } from "../evals/run-evals";
+import { versesOf } from "../src/bible";
 
 const { guesses, hints } = readGolden(readFileSync(GOLDEN, "utf8"));
 const usage = { latencies: [100], cost: 0.01, apiErrors: 0 };
@@ -34,13 +35,18 @@ describe("golden cases", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
-  // With an AI that names the right answer, a win needs the row's evidence to match too
+  // The worst AI: whatever the player says, it gives the listed answer and the listed verses. Only code is left
+  // to stop a wrong guess. Not a measure of the real AI (npm run eval:golden).
+  // These get through. Their words also fit the listed story, or the row gives a whole chapter that tells both,
+  // so only the AI's own reading can refuse them.
+  const FOOLED = ["04", "08", "12", "16", "32", "33"].map(n => `passage-${n}`);
   const judged = guesses.flatMap(r => (r.game === "verse" ? [] : [[r.id, r] as const]));
-  it.each(judged)("%s wins only if it should", async (_, row) => {
+  it.each(judged)("%s wins only if it should, even with an AI that always agrees", async (_, row) => {
     const answer = row.context.puzzle?.answers[0] ?? "";
-    const judge = vi.fn(async () => ({ intent: "answer" as const, candidate: answer }));
+    const passages = versesOf(row.context.puzzle?.reference ?? "").map(v => ({ from: 1, to: 200, ...v }));
+    const judge = vi.fn(async () => ({ intent: "answer" as const, candidate: answer, passages }));
     const result = await scoreGuess(row, { ...fakeAi(), judgeRiddleGuess: judge, judgeStoryGuess: judge });
-    expect(result.falsePositive).toBe(false);
+    expect(result.falsePositive).toBe(FOOLED.includes(row.id));
     if (row.expected === "win") expect(result.problem).toBeNull();
   });
 });
@@ -94,4 +100,10 @@ describe("pass or fail", () => {
   it("fails if some cases were never scored", () => {
     expect(summarize(good, 99, usage).passed).toBe(false);
   });
+});
+
+it("shows what the AI said on a miss", async () => {
+  const row = guesses.find(r => r.id === "passage-03")!;
+  const ai = { ...fakeAi(), judgeStoryGuess: vi.fn(async () => ({ intent: "ambiguous" as const })) };
+  expect((await scoreGuess(row, ai)).problem).toContain('the AI said {"intent":"ambiguous"}');
 });

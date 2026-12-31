@@ -30,6 +30,23 @@ const cases = readFileSync("test/riddle-answers.jsonl", "utf8")
     }
   });
 
+// Part of the answer and nothing else: 👀, be more specific. Every other losing row gets nothing.
+const CLOSE = new Set([
+  "1 John ← John",
+  "2 Kings ← Kings",
+  "Ark of the Covenant ← ark",
+  "David and Goliath ← Goliath",
+  "Five loaves and two fish ← fish",
+  "Forty days ← days",
+  "John the Baptist ← Baptist",
+  "Seven years ← years",
+  "The Red Sea ← sea",
+  "The golden calf ← calf",
+  "The prodigal son ← son",
+  "Three wise men ← wise",
+  "Twenty one stones ← one stone",
+]);
+
 it.each(cases)("$answer ← $guess (win = $win)", async ({ answer, aliases, guess: message, win }) => {
   vi.setSystemTime(START.getTime() + 180 * MIN);
   fakes.riddles = [{ riddle: "What am I?", answers: [answer, ...aliases] }];
@@ -38,7 +55,7 @@ it.each(cases)("$answer ← $guess (win = $win)", async ({ answer, aliases, gues
     const before = state.load();
     vi.mocked(ai.judgeRiddleGuess).mockResolvedValue({ intent: "answer", candidate: answer });
     const reply = await core.handleMessage(AMA, "Ama", message);
-    expect(reply).toBeNull();
+    expect(reply).toEqual(CLOSE.has(`${answer} ← ${message}`) ? { kind: "react", emoji: "👀" } : null);
     expect(state.load().scores[AMA]).toBeUndefined();
     expect(state.load()).toEqual(before);
     return;
