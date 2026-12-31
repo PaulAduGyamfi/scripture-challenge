@@ -2,7 +2,7 @@
 
 - **Status:** Draft. Built and tested offline. The live AI evaluation and the first real games are still to come
 - **Date:** 31 December 2026
-- **Sources:** seven screenshots of the group chat, the code before and after (from `c76a7a6`), and offline test runs
+- **Sources:** seven screenshots of the group chat, the code before and after (from `c76a7a6`), a code review, and offline test runs
 - **Related:** [finding a silent AI failure](ai-judge-silent-failures.md), [ADR 0002](../adr/0002-ai-proposes-deterministic-code-decides.md)
 
 ## Summary
@@ -49,10 +49,10 @@ nobody predicted. The owner asked for a fix that covers future questions too.
 
 1. **Better word matching.** Shared synonyms, and more details of the same story no longer cancel a full
    answer. A name from another story still does.
-2. **A passage check.** The AI sees only the player's message and says which chapter it describes. Code
-   compares that with the sheet's `Reference`, then checks the player's own words against that chapter.
+2. **A passage check.** The AI sees only the player's message and says which verses it describes. Code
+   compares them with the sheet's `Reference`, then checks the player's own words against those verses.
    Rare words count for more than common ones such as "king" or "son".
-3. **A "close" reaction.** 👀 means right but too broad. 🤔 now means wrong.
+3. **A "close" reaction.** 👀 means nearly: right but too broad, or the right story without enough proof.
 
 Points, the schedule and saved scores didn't change.
 
@@ -65,37 +65,58 @@ right, showed otherwise:
 |---|---|
 | "Good morning church" could win, because "good" and "morning" are in many chapters | Everyday words no longer count |
 | A stray extra number was accepted because it appeared somewhere in the chapter | Extra numbers are refused |
-| 89 of 760 descriptions of *other* stories passed the word check | Words are weighed by how rare they are: now 35 of 760 |
+| 89 of 760 descriptions of *other* stories passed the word check | Words are weighed by how rare they are, which left 35 of 760 |
 | "What the dream meant" was read as taking an answer back, like "I meant Abel" | "Meant" counts as that only when another answer follows |
 | 👀 could be used to find an answer by listing names | A message with the whole answer among other names never gets 👀 |
 
+### A review found what those tests missed
+
+A code review then reproduced wrong answers winning **even when the AI read them correctly**. The first version
+compared chapters, and a chapter can hold several stories: "the lost sheep" won for the prodigal son, because
+both are in Luke 15.
+
+| Found in review | Fix |
+|---|---|
+| Another story in the same chapter won | Compare verses. If the row gives only a chapter, find the answer's own words in the verses the AI gave |
+| "Goliath's stones" won for David's, "Abel's offering" for Cain's | The owner must be in the same verse as the thing, and can't replace the listed one |
+| "The burning bush and the golden calf" won both puzzles | Everything said in each half must be in the passage |
+| "Two whales" was accepted for "two fish" | Related words no longer count as the same answer |
+| "Fed two thousand" won for the five thousand | Numbers are read whole, and must count the same thing |
+| The offline test gave the AI the right passage only for guesses that should win | It now always does |
+
+The review also pointed out that the results came from the stories used to choose the settings. So 192 guesses
+at 56 other puzzles were written, in slang, without seeing the rules.
+
 ## 6. Results so far
 
-| Measure | Result |
-|---|---|
-| Losing guesses that still lose when the AI always backs them | 341 of 341 |
-| Made-up descriptions of 20 stories that fit their own story | 36 of 40 |
-| Descriptions that pass the word check for a wrong story, when the AI always backs it | 35 of 760 (4.6%) |
+| Those 192 guesses, with an AI that reads them correctly | Before the review | First run after it | Now |
+|---|---|---|---|
+| Wrong guesses that win (of 112) | 19 | 4 | 0 |
+| Right descriptions that win (of 80) | 33 | 29 | 30 |
+| Right descriptions that win or get 👀 | 37 | 33 | 64 |
 
-One older test row, "the man who built the ark" for Noah, is left out of the 341. It had been labelled a
-loss only because no evidence was listed, and it's right.
+Only "first run" is a fair test of unseen guesses: the four wins were all wrong numbers, and were fixed after
+seeing them. With an AI that always agrees with the player, 12 of the 112 still win (36 before).
 
 **These are offline results with a simulated AI.** They show what the code allows, not how well Claude picks
-the chapter. The rarity settings were also chosen using the same 20 stories, so expect real results to differ.
+the verses. About 6 in 10 right descriptions in slang still don't win. That's the price of never awarding
+points for a wrong one, and 👀 now tells most of those players they're close.
 
 ## 7. Lessons
 
 1. **Strict isn't the same as fair.** The old rule had no false wins in testing, and players still felt cheated.
 2. **Test with an AI that lies.** It found problems that sensible examples didn't.
-3. **Feedback is part of correctness.** One reaction for both "nearly" and "no" sent players the wrong way.
-4. **Fix the question, not the list.** Comparing passages covers stories that haven't been written yet.
+3. **The right chapter isn't the right answer.** Finding the passage and checking the answer are two jobs.
+4. **Measure on guesses you haven't seen.** 36 of 40 on our own stories became 29 of 80 on new ones.
+5. **Feedback is part of correctness.** One reaction for both "nearly" and "no" sent players the wrong way.
+6. **Fix the question, not the list.** Comparing passages covers stories that haven't been written yet.
 
 ## 8. Known limits
 
 - A row without a `Reference` gets only the better word matching and its `Evidence` phrases.
-- Two events in the same chapter can be confused if the AI picks the chapter but misreads the event.
+- A row with only a chapter is weaker than one with verses.
 - An exact answer can still beat a description sent moments earlier, while the AI is thinking.
-- The King James Version's older wording still misses some modern descriptions (4 of the 40 above).
+- Slang and modern wording often don't match the King James Version, so they get 👀 instead of a win.
 
 ## 9. Still needed
 

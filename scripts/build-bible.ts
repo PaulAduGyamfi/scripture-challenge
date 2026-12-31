@@ -1,6 +1,7 @@
-// Builds assets/kjv-words.json: the different words in each chapter of the King James Version (public domain).
+// Builds assets/kjv.json: every verse of the King James Version (public domain)
+// without punctuation, and with capitals only for names.
 // Only needed to recreate that file. Source: the 66 book files of https://github.com/aruljohn/Bible-kjv (MIT).
-// Usage: npx tsx scripts/build-bible-words.ts <folder with Genesis.json, Exodus.json, ...>
+// Usage: npx tsx scripts/build-bible.ts <folder with Genesis.json, Exodus.json, ...>
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -29,16 +30,12 @@ for (const text of books.flatMap(b => b.chapters.flat())) {
 }
 const isName = (word: string) => word.length > 1 && midSentence.has(word) && !lower.has(word);
 
-const out = Object.fromEntries(
-  books.map(({ book, chapters }) => [
-    book,
-    chapters.map(verses => {
-      const words = new Set((verses.join(" ").match(/[A-Za-z]+/g) ?? []).map(w => w.toLowerCase()));
-      return [...words]
-        .sort()
-        .map(w => (isName(w) ? w[0]!.toUpperCase() + w.slice(1) : w)) // names keep their capital
-        .join(" ");
-    }),
-  ])
-);
-fs.writeFileSync(path.join(__dirname, "../assets/kjv-words.json"), JSON.stringify(out, null, 1) + "\n");
+const plain = (text: string) =>
+  (text.toLowerCase().match(/[a-z]+/g) ?? [])
+    .map(w => (isName(w) ? w[0]!.toUpperCase() + w.slice(1) : w))
+    .join(" ");
+const out = Object.fromEntries(books.map(({ book, chapters }) => [book, chapters.map(c => c.map(plain))]));
+// One chapter per line, so a change is easy to see
+const chapterLines = (chapters: string[][]) => chapters.map(c => JSON.stringify(c)).join(",\n");
+const bookTexts = Object.entries(out).map(([book, c]) => `${JSON.stringify(book)}: [\n${chapterLines(c)}\n]`);
+fs.writeFileSync(path.join(__dirname, "../assets/kjv.json"), `{\n${bookTexts.join(",\n")}\n}\n`);

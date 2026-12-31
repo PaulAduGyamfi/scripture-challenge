@@ -9,7 +9,7 @@ import {
   summarize,
   type CaseResult,
 } from "../evals/run-evals";
-import { chaptersOf } from "../src/bible";
+import { versesOf } from "../src/bible";
 
 const { guesses, hints } = readGolden(readFileSync(GOLDEN, "utf8"));
 const usage = { latencies: [100], cost: 0.01, apiErrors: 0 };
@@ -35,16 +35,18 @@ describe("golden cases", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
-  // With an AI that always names the right answer, a win still needs the player's words to match. It only
-  // gives the right passage for winning rows: some wrong rows are near-misses from the same chapter, which
-  // only the real AI can tell apart (npm run eval:golden).
+  // The worst AI: whatever the player says, it gives the listed answer and the listed verses. Only code is left
+  // to stop a wrong guess. Not a measure of the real AI (npm run eval:golden).
+  // These get through. Their words also fit the listed story, or the row gives a whole chapter that tells both,
+  // so only the AI's own reading can refuse them.
+  const FOOLED = ["04", "08", "12", "16", "32", "33"].map(n => `passage-${n}`);
   const judged = guesses.flatMap(r => (r.game === "verse" ? [] : [[r.id, r] as const]));
-  it.each(judged)("%s wins only if it should", async (_, row) => {
+  it.each(judged)("%s wins only if it should, even with an AI that always agrees", async (_, row) => {
     const answer = row.context.puzzle?.answers[0] ?? "";
-    const passages = row.expected === "win" ? chaptersOf(row.context.puzzle?.reference ?? "") : [];
+    const passages = versesOf(row.context.puzzle?.reference ?? "").map(v => ({ from: 1, to: 200, ...v }));
     const judge = vi.fn(async () => ({ intent: "answer" as const, candidate: answer, passages }));
     const result = await scoreGuess(row, { ...fakeAi(), judgeRiddleGuess: judge, judgeStoryGuess: judge });
-    expect(result.falsePositive).toBe(false);
+    expect(result.falsePositive).toBe(FOOLED.includes(row.id));
     if (row.expected === "win") expect(result.problem).toBeNull();
   });
 });

@@ -50,7 +50,7 @@ copy of the project, never in the live server's folder.
 - `src/ai-limits.ts`: the daily cap on AI calls (`MAX_DAILY_AI_CALLS`), counted in memory.
 - `src/sheet.ts`: downloading and validating the Google Sheet tabs (verses, Stories, Riddles), with the last good copy as fallback.
 - `src/state.ts`: the `state.json` schema (Zod), loading, atomic saving, and daily backups.
-- `src/bible.ts`: which chapters a sheet `Reference` means, and the words the KJV uses there (`assets/kjv-words.json`). Never sent to the AI.
+- `src/bible.ts`: which verses a sheet `Reference` means, and what the KJV says there (`assets/kjv.json`). Never sent to the AI.
 - `src/config.ts`: reading settings from `.env`.
 - `src/types.ts`: the Bible book list and shared types.
 - `src/sim.ts`: the terminal simulator.

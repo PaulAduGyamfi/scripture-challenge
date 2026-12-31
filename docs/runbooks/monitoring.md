@@ -228,10 +228,11 @@ of the same answer. Avoid generic fragments, guesses with multiple meanings and 
 | Peter, Simon Peter | denied Jesus three times; walked on water toward Jesus |
 | Jonah | spent three days in the fish; fled from the call to Nineveh |
 
-Most descriptions don't need Evidence if the row has a `Reference`, such as `Genesis 40` or
-`Matthew 14:13-21; Mark 6:30-44`. The AI says which chapter a guess describes, and code compares it with the
-`Reference` and checks the player's words against that chapter. Keep references to the chapters the story is
-in: with more than two, the AI must also name the story. A wrong `Reference` makes good descriptions miss.
+Many descriptions don't need Evidence if the row has a `Reference`, such as `Matthew 14:13-21; Mark 6:30-44`.
+The AI says which verses a guess describes, and code compares them with the `Reference` and checks the player's
+words against those verses. **Give the verses of the story, not just the chapter.** For `John 2`, code has to work
+out which part of the chapter is the wedding, and can only do that if words of the listed answer, such as "Cana",
+are in the verses the AI gives. A wrong `Reference` makes good descriptions miss.
 
 The game copies these fields at posting time. Direct guesses still work without evidence.
 For unmatched guesses the interpreter receives only the game and the guess, never the clue or the answer.
@@ -241,8 +242,8 @@ some number spellings and a few synonyms are handled. Each phrase needs at least
 words after normalization. An ambiguous interpretation, disabled judge or API failure cannot award a descriptive win.
 Set `AI_JUDGING=off` to keep only direct matches.
 
-A judged guess that is right but too broad gets 👀 instead of 🤔: "Joseph" for a story in Genesis 40, or
-"sinew" for the sinew of the thigh. It earns nothing, and is logged as `close`. To let one word win, add it
+A judged guess gets 👀 instead of 🤔 when it's right but too broad ("Joseph" for a story in Genesis 40, "sinew"
+for the sinew of the thigh), or when the AI found the right story but the player's words don't prove it. It earns nothing, and is logged as `close`. To let one word win, add it
 to that row's `Answers`. A message holding the whole answer among other names never gets 👀, so
 listing names can't be used to find the answer.
 

@@ -39,14 +39,16 @@ the sheet. A listed answer wins without the AI. A description wins when code ver
 
 1. the proposed identity against the listed answers, and the full original guess against a reviewed
    Evidence phrase; or
-2. (amended 2026-12-31) the proposed chapter against the row's `Reference`, and the player's own words
-   against that chapter in the King James Version (`src/domain/evidence.ts`). Common words count for
-   little, and names from other stories, different numbers, negation and lists are refused. A riddle
-   also needs the right person or thing.
+2. (amended 2026-12-31) the proposed verses against the row's `Reference`, and the player's own words
+   against those verses in the King James Version (`src/domain/evidence.ts`). The same chapter isn't enough,
+   because it can hold several stories. If the row gives only a chapter, the listed answer's own words must be
+   in the verses the AI gave. Common words count for little, and names from other stories, numbers that count
+   something else, negation and lists are refused. A riddle also needs the right thing, and the right owner.
 
-The second way relies on the AI not knowing the answer: the word check alone, with an AI that always
-claims to be right, still lets through under 5% of descriptions of other stories. So the clue, answer
-list, evidence, reference and passage must never be given to the interpreter. The judges can still trigger a 🤔 or 👀 reaction. `AI_JUDGING=off` disables them.
+The second way relies on the AI not knowing the answer. With an AI that always agrees with the player, the
+word check alone still let through 12 of 112 wrong guesses (`test/unseen-answers.eval.test.ts`). So the clue,
+answer list, evidence, reference and passage must never be given to the interpreter. The judges can still
+trigger a 🤔 or 👀 reaction. `AI_JUDGING=off` disables them.
 
 ## Consequences
 

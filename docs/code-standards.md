@@ -38,7 +38,7 @@ Each file imports only from the rows below it:
 | `decide.ts` | `answers.ts`, the helpers, `domain/` |
 | `answers.ts`, `replies.ts` | the helpers, the outside world, `domain/` |
 | helpers: `players.ts`, `format.ts`, `schedule.ts` | `state.ts` types, `domain/` |
-| `bible.ts` (reads `assets/kjv-words.json`) | `logger.ts`, `domain/` |
+| `bible.ts` (reads `assets/kjv.json`) | `logger.ts`, `domain/` |
 | outside world: `ai.ts`, `sheet.ts`, `state.ts`, `config.ts` | each other, `domain/` |
 | `domain/` | `domain/`, `types.ts` |
 

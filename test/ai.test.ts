@@ -202,8 +202,13 @@ describe("judge reply format", () => {
               type: "array",
               items: {
                 type: "object",
-                properties: { book: { type: "string" }, chapter: { type: "integer" } },
-                required: ["book", "chapter"],
+                properties: {
+                  book: { type: "string" },
+                  chapter: { type: "integer" },
+                  from: { type: "integer" },
+                  to: { type: "integer" },
+                },
+                required: ["book", "chapter", "from", "to"],
                 additionalProperties: false,
               },
             },
@@ -225,26 +230,29 @@ describe("judge reply format", () => {
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
   });
 
-  it("reads the passages, dropping books it doesn't know", async () => {
+  it("reads the passages, dropping unknown books and verses that run backwards", async () => {
     const passages = [
-      { book: "gen", chapter: 6 },
-      { book: "Hezekiah", chapter: 1 },
+      { book: "gen", chapter: 6, from: 9, to: 22 },
+      { book: "Hezekiah", chapter: 1, from: 1, to: 2 },
+      { book: "Genesis", chapter: 7, from: 9, to: 2 },
     ];
     claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({
       intent: "answer",
       candidate: "Noah",
-      passages: [{ book: "Genesis", chapter: 6 }],
+      passages: [{ book: "Genesis", chapter: 6, from: 9, to: 22 }],
     });
   });
 
-  it.each([[{ book: "Genesis", chapter: 0 }], ["Genesis 6"], "Genesis 6"])(
-    "fails closed on passages %j",
-    async passages => {
-      claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
-      expect(await judgeRiddleGuess("the boat builder", noah)).toBe("not_a_guess");
-    }
-  );
+  it.each([
+    [{ book: "Genesis", chapter: 0, from: 1, to: 2 }],
+    [{ book: "Genesis", chapter: 6 }],
+    ["Genesis 6"],
+    "Genesis 6",
+  ])("fails closed on passages %j", async passages => {
+    claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah", passages }));
+    expect(await judgeRiddleGuess("the boat builder", noah)).toBe("not_a_guess");
+  });
 
   it.each([null, "", "  ", "a".repeat(121)])(
     "fails closed on an answer with candidate %j",

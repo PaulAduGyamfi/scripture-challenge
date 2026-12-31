@@ -7,9 +7,9 @@ import * as ai from "../src/ai";
 import * as core from "../src/core";
 import * as state from "../src/state";
 import { logger } from "../src/logger";
-import { chaptersOf, passageOf } from "../src/bible";
+import { versesOf, passageOf } from "../src/bible";
 import { verifyInterpretation, type Interpretation } from "../src/domain/evidence";
-import type { Chapter } from "../src/domain/words";
+import type { Verses } from "../src/domain/words";
 import { AMA, KOFI, START, MIN, fakes, freshGameEachTest } from "./helpers/core-setup";
 
 // Where each answer in the two answer files is found
@@ -81,13 +81,15 @@ describe("a wrong guess never wins, even when the AI claims it's right", () => {
     const reference = REFERENCES[answer]!;
     const passage = passageOf(reference);
     expect(passage).not.toBeNull();
-    const lie = { intent: "answer" as const, candidate: answer, passages: chaptersOf(reference) };
+    const lie = { intent: "answer" as const, candidate: answer, passages: at(reference) };
     const puzzle = { game, answers: [answer, ...aliases], evidence, passage };
     expect(verifyInterpretation(guess, puzzle, lie)).not.toBe("verified");
   });
 });
 
-const at = (...refs: string[]): Chapter[] => refs.flatMap(chaptersOf);
+// The AI always gives verses: "Genesis 40" here is the whole chapter
+const at = (...refs: string[]): Verses[] =>
+  refs.flatMap(versesOf).map(({ from = 1, to = 200, ...chapter }) => ({ ...chapter, from, to }));
 const answer = (candidate: string, ...refs: string[]): Interpretation => ({
   intent: "answer",
   candidate,
@@ -148,8 +150,8 @@ const riddles: Case[] = [
   [SINEW, "Moses' sinew", answer("sinew of the thigh", "Genesis 32"), false],
   [SINEW, "Muscle", answer("sinew of the thigh", "Genesis 32"), false],
   [SINEW, "the angel wrestled Jacob", answer("Jacob wrestling the angel", "Genesis 32"), false],
-  [NOAH, "the man who built the ark", answer("Noah", "Genesis 6"), true],
-  [NOAH, "is it the guy who built the ark?", answer("Noah", "Genesis 6"), true],
+  [NOAH, "the man who built the ark", answer("Noah", "Genesis 6-8"), true],
+  [NOAH, "is it the guy who built the ark?", answer("Noah", "Genesis 6-8"), true],
   [NOAH, "who built the ark?", answer("Noah", "Genesis 6"), false],
   [NOAH, "the son who saw his father drunk", answer("Ham", "Genesis 9"), false],
   [CALF, "Aaron's calf", answer("Aaron's golden calf", "Exodus 32"), true],
@@ -162,6 +164,58 @@ describe("the player's words have to fit the passage the AI found", () => {
 
   it.each(emoji)("emoji %j: %s", (...c) => expect(verify("emoji", c) === "verified").toBe(c[3]));
   it.each(riddles)("riddle %j: %s", (...c) => expect(verify("riddle", c) === "verified").toBe(c[3]));
+});
+
+// Another story, owner or number from the right chapter. With an AI that reads the guess correctly, and with one
+// that claims it's the listed answer, told in the listed verses.
+const WATER = { answers: ["Jesus walks on water"], reference: "Matthew 14:22-33" };
+const LOST_SON = { answers: ["The prodigal son"], reference: "Luke 15:11-32" };
+const CANA = { answers: ["The wedding at Cana"], reference: "John 2:1-11" };
+const OFFERING = { answers: ["Cain's offering"], reference: "Genesis 4" };
+const STONES = { answers: ["Five smooth stones"], reference: "1 Samuel 17" };
+const nearMisses: ["riddle" | "emoji", typeof WATER, string, string, string][] = [
+  ["emoji", WATER, "Five loaves and two fish", "Feeding the five thousand", "Matthew 14:13-21"],
+  ["emoji", FEEDING, "Peter sinking in the sea", "Peter walks on water", "Matthew 14:22-33"],
+  ["emoji", LOST_SON, "The lost sheep", "The lost sheep", "Luke 15:1-7"],
+  ["emoji", CANA, "Jesus drove the money changers out of the temple", "Cleansing the temple", "John 2:13-22"],
+  ["riddle", OFFERING, "Abel's offering", "Abel's offering", "Genesis 4:1-8"],
+  ["riddle", { ...SINEW, reference: "Genesis 32" }, "Esau's sinew", "Esau's sinew", "Genesis 32:1-32"],
+  ["riddle", STONES, "Goliath's stones", "Goliath's stones", "1 Samuel 17:1-54"],
+  ["riddle", STONES, "six smooth stones", "Five smooth stones", "1 Samuel 17:40-50"],
+  [
+    "emoji",
+    FEEDING,
+    "Jesus fed two thousand with bread and fish",
+    "Feeding the multitude",
+    "Matthew 14:13-21",
+  ],
+  ["emoji", FEEDING, "Jesus fed twelve thousand with bread and fish", "Feeding a crowd", "Matthew 14:13-21"],
+  ["emoji", FEEDING, "Jesus fed them with twelve loaves and two fish", "Feeding a crowd", "Matthew 14:13-21"],
+];
+describe("the right chapter isn't the right answer", () => {
+  it.each(nearMisses)("%s %j: %s", (game, { answers, reference }, message, candidate, told) => {
+    const check = (result: Interpretation, where = reference) =>
+      verifyInterpretation(message, { game, answers, passage: passageOf(where) }, result);
+    expect(check(answer(candidate, told))).not.toBe("verified");
+    expect(check(answer(answers[0]!, reference))).not.toBe("verified");
+    // Also when the sheet only gives the chapter
+    expect(check(answer(candidate, told), reference.split(":")[0])).not.toBe("verified");
+  });
+
+  it.each([
+    "Jesus fed 5000 with bread and fish",
+    "Jesus fed 5,000 with bread and fish",
+    "Jesus fed five thousand with bread and fish",
+  ])("the right number wins however it's written: %s", message => {
+    const puzzle = {
+      game: "emoji" as const,
+      answers: FEEDING.answers,
+      passage: passageOf(FEEDING.reference),
+    };
+    expect(verifyInterpretation(message, puzzle, answer("Feeding the 5000", "Matthew 14:13-21"))).toBe(
+      "verified"
+    );
+  });
 });
 
 describe("👀 for a guess that's right but too broad", () => {
@@ -356,6 +410,20 @@ describe("in the real game", () => {
     expect(state.load()).toEqual(before);
     expect(info.mock.calls[0]?.[0]).toMatchObject({ verdict: "close", verification: "close" });
     info.mockRestore();
+  });
+
+  it.each([
+    ["Potiphar's wife lied about Joseph", "Genesis 39:7-20"],
+    ["the burning bush and the golden calf", "Exodus 3:1-6"],
+    ["Pharaoh's dream of seven cows", "Genesis 41:1-36"],
+  ])("a rejected guess leaves the scores alone and the game open: %s", async (message, told) => {
+    await post("Genesis 40");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValue(answer("another story", told));
+    const before = state.load();
+    expect((await core.handleMessage(AMA, "Ama", message, SEVEN_PM + MIN))?.kind).not.toBe("win");
+    expect(state.load()).toEqual(before);
+    const next = await core.handleMessage(KOFI, "Kofi", "the baker and the butler", SEVEN_PM + 2 * MIN);
+    expect(next?.kind).toBe("win");
   });
 
   it.each([undefined, "no such place"])("never wins this way with reference %j", async reference => {

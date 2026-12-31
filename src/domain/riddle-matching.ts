@@ -1,5 +1,6 @@
 import { closeEnough } from "./matching";
-import { canonical, digits, joinWords } from "./words";
+import { digits } from "./numbers";
+import { canonical, joinWords } from "./words";
 
 // Only omit reviewed modifiers. Colours, titles, and relationships often identify the answer.
 const optional = new Set(["smooth", "wooden", "burning"]);

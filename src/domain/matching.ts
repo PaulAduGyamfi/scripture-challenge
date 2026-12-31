@@ -1,5 +1,5 @@
 import { isAnswerAttempt } from "./answer-intent";
-import { canonical, isForeignName, joinWords, keyWords, type Passage } from "./words";
+import { canonical, joinWords, keyWords, type Passage, countsFit } from "./words";
 import { BOOKS, type Book, type Guess, type Scripture } from "../types";
 
 const ALIASES: Record<string, Book> = {
@@ -289,6 +289,7 @@ export function namesStory(message: string, answers: string[], passage: Passage 
   const same = (s: string, w: string) =>
     s === `${w}s` || w === `${s}s` || canonical(s) === canonical(w) || closeEnough(s, w, 6); // noahs = noah
   const said = plain(message);
+  if (passage && !countsFit(message, answers, passage)) return false; // "Rahab hiding 12 spies"
   return answers.some(answer => {
     const needed = plain(answer).filter(w => !SMALL_WORDS.has(w));
     if (!needed.length || !needed.every(w => said.some(s => same(s, w)))) return false;
@@ -298,9 +299,7 @@ export function namesStory(message: string, answers: string[], passage: Passage 
     const parts = message.split(/\band\b|&/i);
     return (
       parts.length === 1 ||
-      parts.every(
-        part => plain(part).some(s => needed.some(w => same(s, w))) || tellsMore(part, passage, needed.length)
-      )
+      parts.every(part => plain(part).some(s => needed.some(w => same(s, w))) || tellsMore(part, passage))
     );
   });
 }
@@ -311,11 +310,9 @@ function withoutToldNo(message: string, isAnswer: (word: string) => boolean): st
   return message.slice(0, end) + message.slice(end).replace(TOLD_NO, "$1 ");
 }
 
-// Another detail of the same story, not another guess. A few words of storytelling are enough when the
-// answer is already two names or more, unless they bring in someone from a different story.
-function tellsMore(part: string, passage: Passage | null, answerWords: number): boolean {
-  if (!passage) return false;
+// Another detail of the same story, not another guess: every meaningful word must be in the passage, so
+// "the burning bush and the golden calf" is two guesses.
+function tellsMore(part: string, passage: Passage | null): boolean {
   const key = keyWords(part);
-  if (key.some(w => isForeignName(w, passage))) return false;
-  return key.some(w => passage.words.has(w)) || (answerWords >= 2 && words(part).length >= 3);
+  return !!passage && key.length > 0 && key.every(w => passage.words.has(w));
 }
