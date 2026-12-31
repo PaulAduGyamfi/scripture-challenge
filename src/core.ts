@@ -1,4 +1,3 @@
-import { groupWrapped, wrappedPeriod } from "./wrapped";
 import { errorKind, hashSender, logger, snippet, withMessageRef } from "./logger";
 import { formatRef } from "./domain/matching";
 import { firstWordHint } from "./domain/hint-check";
@@ -6,14 +5,12 @@ import { aiReadGuess, makeHint, makeEmoji, judgeStoryGuess, judgeRiddleGuess } f
 import { loadScriptures, loadStories, loadRiddles } from "./sheet";
 import * as state from "./state";
 import type { Scripture } from "./types";
-import { dayKey } from "./domain/calendar";
 import { oldVerses, REVIEW_MIN_POOL } from "./domain/review";
 import { EMOJI_POINTS, REVIEW_POINTS, RIDDLE_POINTS } from "./domain/scoring";
 import { cheer } from "./answers";
 import { markProcessed, wasProcessed } from "./db";
 import { decide, type Decision, type Findings, type Incoming, type Question, type Trace } from "./decide";
 import { pick, plural, puzzleOf, riddleAnswer, verseBlock, type Reply } from "./format";
-import { tracking } from "./players";
 import { when } from "./schedule";
 
 // bot.ts, sim.ts and the tests use everything through core
@@ -69,7 +66,6 @@ function pickPuzzle(all: Scripture[]): string {
   s.used.push(formatRef(chosen));
   if (s.history.length === 0) s.history = s.used.slice(0, -1); // first run: start from what's been used
   s.history.push(formatRef(chosen));
-  tracking(s, Date.now()).events.push({ day: dayKey(Date.now()), game: "daily" });
   if (s.review) s.review.closed = true; // in case its closing time was missed
   state.save(s);
 
@@ -233,7 +229,6 @@ export async function newReview(): Promise<string | null> {
 
     s.review = { verse: { ...chosen, postedAt: Date.now() }, winner: null, closed: false };
     s.reviewed.push(ref);
-    tracking(s, Date.now()).events.push({ day: dayKey(Date.now()), game: "review" });
     state.save(s);
 
     const morningOpen = s.today && !s.winner && !s.revealed;
@@ -265,7 +260,6 @@ export async function newRiddle(): Promise<string | null> {
       closed: false,
     };
     s.riddlesUsed = [...(startOver ? [] : s.riddlesUsed), chosen.riddle];
-    tracking(s, Date.now()).events.push({ day: dayKey(Date.now()), game: "riddle" });
     state.save(s);
     return (
       `🧩 *Bible Riddle*\n\n${chosen.riddle} 🤔\n\n` +
@@ -312,7 +306,6 @@ export async function newEmojiGame(): Promise<string | null> {
       closed: false,
     };
     s.storiesUsed = [...(startOver ? [] : s.storiesUsed), chosen.story];
-    tracking(s, Date.now()).events.push({ day: dayKey(Date.now()), game: "emoji" });
     state.save(s);
     return (
       `😀 *Emoji Bible*\nWhich Bible story is this? 🎬\n\n${emoji}\n\n` +
@@ -352,23 +345,5 @@ export function closeReview(): Promise<string | null> {
         ? `\n\n☀️ This morning's puzzle is still open until ${when("reveal")}.\n_Send !today to see it_ 💪`
         : "")
     );
-  });
-}
-
-export { renderCard } from "./wrapped-card";
-export { personalRecap, groupRecap } from "./wrapped";
-
-// Reserve before sending so a repeated call cannot spam the group.
-export function monthlyAnnouncement() {
-  return inOrder(async () => {
-    const s = state.load();
-    const month = wrappedPeriod("", Date.now());
-    if (!s.wrapped || s.wrapped.announced === month) return null;
-    const text = groupWrapped(s, month);
-    if (text) {
-      s.wrapped.announced = month;
-      state.save(s);
-    }
-    return text;
   });
 }

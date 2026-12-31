@@ -13,9 +13,5 @@ it("only src/transport/puppeteer.ts loads the WhatsApp library", () => {
   expect(files.filter(f => LIBRARY.test(read(f).replace(TYPE_ONLY, "")))).toEqual([
     path.join("transport", "puppeteer.ts"),
   ]);
-  // The card is drawn in the adapter's Chrome, so its type is the one exception
-  expect(files.filter(f => LIBRARY.test(read(f))).sort()).toEqual([
-    path.join("transport", "puppeteer.ts"),
-    "wrapped-card.ts",
-  ]);
+  expect(files.filter(f => LIBRARY.test(read(f)))).toEqual([path.join("transport", "puppeteer.ts")]);
 });

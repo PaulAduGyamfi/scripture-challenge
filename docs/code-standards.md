@@ -31,7 +31,7 @@ Each file imports only from the rows below it:
 | File | May import |
 |---|---|
 | `bot.ts`, `sim.ts` | `jobs.ts`, `scheduler.ts`, `core.ts`, `config.ts`, `transport/` (`bot.ts` only) |
-| `transport/` | `transport/`, types from `wrapped-card.ts`, `whatsapp-web.js` (`puppeteer.ts` only) |
+| `transport/` | `transport/`, `whatsapp-web.js` (`puppeteer.ts` only) |
 | `jobs.ts` | `core.ts`, `state.ts` |
 | `scheduler.ts` | `db.ts`, `schedule.ts`, `domain/` |
 | `core.ts` | `decide.ts`, `answers.ts`, `replies.ts`, the helpers, the outside world, `domain/` |
@@ -41,8 +41,7 @@ Each file imports only from the rows below it:
 | outside world: `ai.ts`, `sheet.ts`, `state.ts`, `config.ts` | each other, `domain/` |
 | `domain/` | `domain/`, `types.ts` |
 
-`test/transport-boundary.test.ts` checks that only `transport/puppeteer.ts` loads `whatsapp-web.js`
-(`wrapped-card.ts` imports a type from it).
+`test/transport-boundary.test.ts` checks that only `transport/puppeteer.ts` loads `whatsapp-web.js`.
 `types.ts` can be imported by anything. No import cycles. Nothing imports `core.ts` except the entry points, `jobs.ts` and the tests.
 Only `core.ts` runs the `inOrder` queue (I2). Functions elsewhere that save state, such as the
 `decide()` and the handlers in `answers.ts`, are called only from inside it, and say so at the top of their file.

@@ -1,6 +1,6 @@
 // WhatsApp through whatsapp-web.js, which drives WhatsApp Web in Chrome. The only file that runs it.
 import qrcode from "qrcode-terminal";
-import { Client, LocalAuth, MessageMedia, type Message } from "whatsapp-web.js";
+import { Client, LocalAuth, type Message } from "whatsapp-web.js";
 import type { IncomingMessage, TransportAdapter } from "./types";
 
 // WhatsApp Web sometimes reloads its page under the bot, and then every send fails ("detached Frame")
@@ -46,18 +46,13 @@ export function createPuppeteerTransport(): TransportAdapter {
       const contact = await msg.getContact();
       return contact.pushname || contact.name;
     },
-    cardTools: () => client.pupBrowser && { browser: client.pupBrowser, source: msg, page: client.pupPage },
   });
 
   return {
     start: () => client.initialize(),
     stop: () => client.destroy(),
-    sendMessage: async (chatId, content, { mentions, quote } = {}) => {
-      const body =
-        typeof content === "string"
-          ? content
-          : new MessageMedia(content.mimetype, content.data, content.filename);
-      await client.sendMessage(chatId, body, {
+    sendMessage: async (chatId, text, { mentions, quote } = {}) => {
+      await client.sendMessage(chatId, text, {
         ...(mentions && { mentions }),
         ...(quote && { quotedMessageId: quote }),
       });

@@ -328,3 +328,35 @@ describe("!schedule", () => {
     expect(core.help()).toContain("Hints at 12 PM and 6 PM · answer at 9 PM");
   });
 });
+
+describe("after Bible Wrapped was removed", () => {
+  it("still archives last season's totals when a new season starts", async () => {
+    await core.handleMessage(AMA, "Ama", "John 3:16", postedAt + 2 * MIN);
+    const lastSeason = state.load().scores[AMA]!.points;
+    vi.setSystemTime(new Date(2027, 0, 2, 7, 0));
+    await core.newPuzzle();
+    await core.handleMessage(AMA, "Ama", "John 3:16", Date.now() + 2 * MIN);
+    const s = state.load();
+    expect(s.wrapped?.archive).toEqual([
+      expect.objectContaining({ id: AMA, season: 2026, points: lastSeason }),
+    ]);
+    expect(s.wrapped?.events).toEqual([]);
+    expect(s.scores[AMA]).toMatchObject({ season: 2027 });
+  });
+
+  it("leaves Wrapped data already saved untouched", async () => {
+    const saved = {
+      since: "2026-03-01",
+      announced: "2026-03",
+      archive: [],
+      events: [{ day: "2026-03-01", game: "daily" as const }],
+    };
+    state.save({ ...state.load(), wrapped: saved });
+    await core.handleMessage(AMA, "Ama", "John 3:16", postedAt + 2 * MIN);
+    expect(state.load().wrapped).toEqual(saved);
+  });
+
+  it("no longer mentions Wrapped in !help, !commands or !schedule", () => {
+    for (const text of [core.help(), core.commands(), core.schedule()]) expect(text).not.toMatch(/wrapped/i);
+  });
+});

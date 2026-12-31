@@ -21,13 +21,6 @@ vi.mock("whatsapp-web.js", () => ({
     sendMessage = wa.sendMessage;
     sendReaction = wa.sendReaction;
   },
-  MessageMedia: class {
-    constructor(
-      public mimetype: string,
-      public data: string,
-      public filename: string
-    ) {}
-  },
   LocalAuth: vi.fn(),
 }));
 
@@ -72,24 +65,14 @@ it("builds the message ID when WhatsApp leaves it out, and admits when it can't"
   expect(receive({ id: { id: "ABC" } }).ref).toBeUndefined();
 });
 
-it("sends text and images with WhatsApp's own option names", async () => {
+it("sends text with WhatsApp's own option names", async () => {
   const transport = createPuppeteerTransport();
   await transport.sendMessage("1@g.us", "hi", { mentions: ["2@lid"], quote: "ref" });
   await transport.sendMessage("1@g.us", "hi", { mentions: [] });
-  await transport.sendMessage("1@g.us", { mimetype: "image/png", data: "png", filename: "a.png" });
   expect(wa.sendMessage.mock.calls).toEqual([
     ["1@g.us", "hi", { mentions: ["2@lid"], quotedMessageId: "ref" }],
     ["1@g.us", "hi", { mentions: [] }],
-    ["1@g.us", expect.objectContaining({ mimetype: "image/png", data: "png", filename: "a.png" }), {}],
   ]);
-});
-
-it("offers Chrome for cards only while it's running", () => {
-  const raw = { from: "1@g.us" };
-  const msg = receive(raw);
-  expect(msg.cardTools!()).toBeUndefined();
-  Object.assign(wa.client, { pupBrowser: "browser", pupPage: "page" });
-  expect(msg.cardTools!()).toEqual({ browser: "browser", source: raw, page: "page" });
 });
 
 it("shows the login QR code", () => {

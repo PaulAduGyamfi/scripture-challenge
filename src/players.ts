@@ -11,8 +11,10 @@ export function newsLines(p: Player, before: string[]): string {
   return lines.length ? "\n\n" + lines.join("\n") : "";
 }
 
-export function tracking(s: State, now: number) {
-  return (s.wrapped ??= { since: dayKey(now), events: [], archive: [] });
+// Last season's totals, saved at each player's reset. Kept in the `wrapped` field so older files
+// and backups still load (I3); its `events` list is no longer added to.
+function seasonArchive(s: State, now: number) {
+  return (s.wrapped ??= { since: dayKey(now), events: [], archive: [] }).archive;
 }
 
 // A player's record, reset automatically at each new season (year) and week.
@@ -35,7 +37,7 @@ export function getPlayer(s: State, id: string, name: string, now: number): Play
   };
   if (p.season !== season) {
     const { name: oldName, points, wins, season: year, fastestMin, emojiWins, riddleWins } = p;
-    tracking(s, now).archive.push({
+    seasonArchive(s, now).push({
       id,
       name: oldName,
       points,

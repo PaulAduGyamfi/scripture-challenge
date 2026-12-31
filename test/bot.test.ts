@@ -36,7 +36,6 @@ vi.mock("whatsapp-web.js", () => ({
     destroy = wa.destroy;
     initialize = wa.initialize;
   },
-  MessageMedia: vi.fn(),
   LocalAuth: vi.fn(),
 }));
 vi.mock("../src/config", () => ({ optionalEnv: (key: string) => wa.env[key] }));

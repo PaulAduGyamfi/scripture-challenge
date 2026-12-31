@@ -1,6 +1,5 @@
 // What happens when someone answers correctly: points, streaks, badges and the reply.
 // These save state.json, so only decide() calls them, inside the inOrder queue in core.ts (I2).
-import { dayKey } from "./domain/calendar";
 import { celebrate } from "./ai";
 import { formatRef } from "./domain/matching";
 import {
@@ -16,7 +15,7 @@ import {
 } from "./domain/scoring";
 import { badgesOf, recordSolve } from "./domain/streaks";
 import { formatTime, pick, plural, riddleAnswer, tag, verseBlock, type Reply } from "./format";
-import { getPlayer, newsLines, ranked, tracking } from "./players";
+import { getPlayer, newsLines, ranked } from "./players";
 import * as state from "./state";
 import type { State, Review, EmojiGame, RiddleGame } from "./state";
 import type { AnswerType } from "./types";
@@ -68,16 +67,6 @@ export function winToday(
   p.wins += 1;
   if (p.fastestMin === null || minutes < p.fastestMin) p.fastestMin = minutes;
   recordSolve(p, today.postedAt);
-  tracking(s, sentAt).events.push({
-    day: dayKey(sentAt),
-    game: "daily",
-    id: senderId,
-    points,
-    seconds: Math.round(minutes * 60),
-    ref: formatRef(today),
-    book: today.book,
-    decoded: type !== "reference",
-  });
   s.winner = { id: senderId, name: senderName, type, points, minutes };
   state.save(s);
 
@@ -105,12 +94,6 @@ export function onTrackAnswer(s: State, senderId: string, senderName: string, se
   const p = getPlayer(s, senderId, senderName, sentAt);
   p.points += ON_TRACK_POINTS;
   p.weekPoints += ON_TRACK_POINTS;
-  tracking(s, sentAt).events.push({
-    day: dayKey(sentAt),
-    game: "partial",
-    id: senderId,
-    points: ON_TRACK_POINTS,
-  });
   s.onTrack.push(senderId);
   state.save(s);
   return {
@@ -137,13 +120,6 @@ export function winReview(
   const p = getPlayer(s, senderId, senderName, sentAt);
   p.points += points;
   p.weekPoints += points;
-  tracking(s, sentAt).events.push({
-    day: dayKey(sentAt),
-    game: "review",
-    id: senderId,
-    points,
-    ref: formatRef(review.verse),
-  });
   review.winner = { id: senderId, name: senderName, type, points, minutes };
   review.closed = true;
   state.save(s);
@@ -179,7 +155,6 @@ export function winEmoji(
   p.points += EMOJI_POINTS;
   p.weekPoints += EMOJI_POINTS;
   p.emojiWins += 1;
-  tracking(s, sentAt).events.push({ day: dayKey(sentAt), game: "emoji", id: senderId, points: EMOJI_POINTS });
   game.winner = { id: senderId, name: senderName, points: EMOJI_POINTS, minutes };
   game.closed = true;
   state.save(s);
@@ -210,12 +185,6 @@ export function winRiddle(
   p.points += RIDDLE_POINTS;
   p.weekPoints += RIDDLE_POINTS;
   p.riddleWins += 1;
-  tracking(s, sentAt).events.push({
-    day: dayKey(sentAt),
-    game: "riddle",
-    id: senderId,
-    points: RIDDLE_POINTS,
-  });
   riddle.winner = { id: senderId, name: senderName, points: RIDDLE_POINTS, minutes };
   riddle.closed = true;
   state.save(s);
@@ -245,14 +214,6 @@ export function lateAnswer(s: State, senderId: string, senderName: string, sentA
   const before = badgesOf(p);
   recordSolve(p, s.today.postedAt); // every correct answer keeps the streak going
 
-  tracking(s, sentAt).events.push({
-    day: dayKey(sentAt),
-    game: "late",
-    id: senderId,
-    points: spot > LATE_SPOTS ? 0 : LATE_POINTS,
-    ref: formatRef(s.today),
-    book: s.today.book,
-  });
   if (spot > LATE_SPOTS) {
     state.save(s);
     return {
