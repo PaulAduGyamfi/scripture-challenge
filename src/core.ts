@@ -166,7 +166,7 @@ function handle(senderId: string, senderName: string, text: string, sentAt: numb
         verdict,
         ...(trace.verification ? { verification: trace.verification } : {}),
         ...(trace.rejectedAiWin ? { rejectedAiWin: true } : {}),
-        ...(trace.path ? { snippet: snippet(text) } : {}),
+        ...(trace.path && trace.path !== "chatter" ? { snippet: snippet(text) } : {}),
       });
     }
   });

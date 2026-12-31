@@ -62,8 +62,14 @@ WHERE time BETWEEN {{start_time}} AND {{end_time}}
 GROUP BY time, series
 ```
 
-Each message handled by the game contributes once. Ignored messages include
-chatter. This chart cannot measure unique players or guess accuracy.
+Each message handled by the game contributes once. `chatter` counts everyday chat
+that the filter kept from an AI judge during an open riddle or emoji game; other
+messages that need no reply are `ignored`. This chart cannot measure unique players
+or guess accuracy.
+
+To estimate what the filter saves, multiply the `chatter` count by the average
+`ai_function` cost for `judgeRiddleGuess` and `judgeStoryGuess` over the same period.
+Messages before December 31, 2026 have no `chatter` path.
 
 ### AI approvals that did not award points
 
@@ -114,16 +120,19 @@ to `event = ai_request`. Use a single-value chart for the selected period.
 Save views for today and month to date. Duplicate for `input_tokens` and
 `output_tokens`. Never add function and request usage together.
 
-To check a total against raw events within log retention, use **Events → Create query**
-with the same source and date range. Sum the returned time buckets.
+To check a total against raw events, use **Events → Create query** with the same
+source and date range. Raw events have no `time` column, so filter on `dt`.
 
 ```sql
-SELECT {{time}} AS time, sum(JSONExtractFloat(raw, 'estimatedCostUsd')) AS value
+SELECT sum(JSONExtractFloat(raw, 'estimatedCostUsd')) AS cost_usd
 FROM {{source}}
-WHERE time BETWEEN {{start_time}} AND {{end_time}}
+WHERE dt BETWEEN {{start_time}} AND {{end_time}}
   AND JSONExtractString(raw, 'event') = 'ai_request'
-GROUP BY time
 ```
+
+Raw events are kept for only 3 days. For older periods, query the metrics table, as
+the charts above do: `sum(logs_count)` for counts, `sumMergeIf(value_sum, name =
+'cost_usd')` for cost, and `label('event')`, `label('fn')` or `label('path')` to filter.
 
 Use the provider's billing console for authoritative charges. Monitoring is best
 effort. The sender waits one second to batch events, allows one request and
