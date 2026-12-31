@@ -72,7 +72,7 @@ const EMPTY = new Set(
     "will would can could should not no yes yeah one some any all very too also just really only about after " +
     "before while because said says say get got go went came come make made man men guy person people woman " +
     "good great nice well morning afternoon evening night day today tomorrow happy bless amen church family see know " +
-    "lady story bible book god lord thing think guess maybe sure definitely answer please pls sorry ok oh oo eii lol haha " +
+    "lady story bible book god lord thing think guess maybe sure surely probably certainly definitely answer please pls sorry ok oh oo eii lol haha " +
     "dont doesnt didnt cant wont isnt wasnt"
   ).split(" ")
 );
@@ -81,6 +81,8 @@ const EMPTY = new Set(
 function split(text: string): string[] {
   const words = joinWords(text.normalize("NFKC").toLowerCase())
     .replace(/[’‘]/g, "'")
+    // A well of water, unlike "well done"
+    .replace(/(\b(?:the|a)|'s) well\b/g, "$1 waterwell")
     .replace(/'s\b/g, "")
     .replace(/'/g, "")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")

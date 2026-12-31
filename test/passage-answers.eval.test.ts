@@ -466,21 +466,3 @@ describe("a story that starts in the chapter before the reference", () => {
       ])
     ).not.toBe("verified"));
 });
-
-describe("a plain one-word guess the AI wasn't sure about", () => {
-  const verdict = (guess: string, listed: string, intent: "ambiguous" | "not_a_guess") =>
-    verifyInterpretation(guess, { game: "riddle", answers: [listed] }, { intent });
-
-  it("is 👀 when it's part of the answer, whatever the AI says", () => {
-    expect(verdict("it's the basket", "The basket of bulrushes", "not_a_guess")).toBe("close");
-    expect(verdict("I think it's the basket", "The basket of bulrushes", "ambiguous")).toBe("close");
-  });
-  it("is wrong when it names someone else", () => {
-    expect(verdict("maybe Miriam", "Deborah", "ambiguous")).toBe("wrong");
-    expect(verdict("is it James?", "Deborah", "ambiguous")).toBe("wrong");
-  });
-  it("never wins, and leaves chat and several guesses alone", () => {
-    expect(verdict("it's raining", "Deborah", "not_a_guess")).toBe("not_a_guess");
-    expect(verdict("I think it's Miriam or Ruth", "Deborah", "ambiguous")).toBe("ambiguous");
-  });
-});

@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { logger } from "../src/logger";
+import { keyWords } from "../src/domain/words";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Fake the Anthropic SDK so tests never call the real API (or need a key)
@@ -229,6 +231,21 @@ describe("judge reply format", () => {
   ])("reads %s and drops candidate %j", async (said, candidate, intent) => {
     claudeSays(JSON.stringify({ intent: said, candidate }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
+  });
+
+  // Otherwise the eval only shows that the AI can copy an example
+  it("has no guess from the eval among the examples in its prompt", async () => {
+    claudeSays(JSON.stringify({ intent: "not_a_guess" }));
+    await judgeRiddleGuess("the boat builder", noah);
+    const words = (text: string) => keyWords(text).sort().join(" ");
+    const system: string = create.mock.calls[0]?.[0].system;
+    const examples = [...system.matchAll(/"([^"{}]+)"/g)].map(m => words(m[1]!)).filter(Boolean);
+    expect(examples.length).toBeGreaterThan(5);
+    const rows = readFileSync("evals/golden.jsonl", "utf8").trim().split(/\r?\n/);
+    const golden = rows
+      .map(line => JSON.parse(line) as { id: string; game: string; message: string })
+      .filter(r => r.game === "riddle" || r.game === "emoji");
+    expect(golden.filter(r => examples.includes(words(r.message))).map(r => r.id)).toEqual([]);
   });
 
   it("leaves room for a long story and drops the AI's notes", async () => {

@@ -192,20 +192,30 @@ function isClose(message: string, puzzle: Puzzle): boolean {
 
   if (puzzle.game !== "riddle")
     return said.some(w => isName(w) || answers.some(({ answer }) => answer.includes(w) && isTelling(w)));
+  // The oil in "the widow's jar of oil", but not "golden" for the golden calf
+  const isLaterThing = (w: string, text: string) =>
+    !!passage && passage.weight(w) >= 1 && text.split(/\bof\b/i).some(part => keyWords(part).at(-1) === w);
   // Anything else said makes a riddle guess a different thing: "dead sea" for the Red Sea
   return answers.some(
     ({ text, answer }) =>
       said.every(w => answer.includes(w) || isName(w)) &&
-      said.some(w => w === mainWord(text) || (answer.includes(w) && isName(w)))
+      said.some(w => w === mainWord(text) || isLaterThing(w, text) || (answer.includes(w) && isName(w)))
   );
 }
 
-// "I think it's Joseph" and "it's sinew for sure" are plain guesses, even if the AI wonders which Joseph. This only
-// decides between 🤔, 👀 and nothing: a listed answer has already won by now.
-const isOneWord = (message: string): boolean =>
-  /^\W*(?:i think|i guess|maybe|is it|it['’]?s|it is|(?:my|the) (?:answer|guess) is)\b/i.test(message) &&
-  isAnswerAttempt(message) &&
-  keyWords(message).length === 1;
+// Nothing but words of the answer and names from its passage, with a thing among them: it's a guess, whatever the AI
+// called it. A name alone could be chat ("good morning Joseph"). Only used for 👀: a listed answer has already won.
+function isPartOfAnswer(message: string, { answers, passage }: Puzzle): boolean {
+  const said = keyWords(answerPhrase(message));
+  const isName = (w: string) => passage?.allNames.has(w) ?? false;
+  return answers.some(text => {
+    const answer = keyWords(text);
+    return (
+      said.some(w => answer.includes(w) && !isName(w)) &&
+      said.every(w => answer.includes(w) || passage?.names.has(w))
+    );
+  });
+}
 
 export function verifyInterpretation(
   message: string,
@@ -214,9 +224,10 @@ export function verifyInterpretation(
 ) {
   if (result === "not_a_guess") return result;
   if (result.intent !== "answer") {
-    const oneWord = isOneWord(message);
-    if ((oneWord || result.intent === "ambiguous") && isClose(message, puzzle)) return "close";
-    return oneWord && result.intent === "ambiguous" ? "wrong" : result.intent;
+    const several = result.intent === "ambiguous";
+    if ((several || isPartOfAnswer(message, puzzle)) && isClose(message, puzzle)) return "close";
+    // One meaningful word can't be several guesses
+    return several && isAnswerAttempt(message) && keyWords(message).length === 1 ? "wrong" : result.intent;
   }
   const id = plain(result.candidate);
   if (!id) return "not_a_guess";

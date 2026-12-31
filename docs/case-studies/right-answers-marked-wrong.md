@@ -111,6 +111,7 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 | v3.2 | 96.4% of 140 guesses | 0 | 1.4 s | $0.15 | Fail |
 | v3.3 | Not recorded | | | | |
 | v3.4, three runs | 100%, 99.3% and 99.3% of 140 guesses | 0 | Not recorded | Not recorded | Pass |
+| v3.5 | Not run yet, now 154 guesses | | | | |
 
 The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
 several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
@@ -128,8 +129,14 @@ that verdict is called "several guesses", which is what it was for.
 
 In v3.3 the AI didn't treat "Goliath's stones" as a guess at all. v3.4 tells it that a possessive naming an
 object is an answer. That example is also one of the test cases, so its pass proves little, but the runs would
-still pass without it. The prompt was changed several times using these same cases, so expect real games to
-score a little lower.
+still pass without it.
+
+So v3.5 removes the one-offs. The prompt has one rule for anything a guess can name, and a test fails if an
+example in the prompt is also a guess in the eval. In code, a guess made only of words from the answer and
+names from its passage gets 👀, whatever the AI called it or how it was introduced. Trying that on new stories
+found two more gaps: "oil" for the widow's jar of oil, and "well", which was skipped as filler. The eval has
+14 new guesses on other stories. The older cases were used to tune the prompt, so expect real games to score a
+little lower.
 
 ## 7. Lessons
 
@@ -139,6 +146,7 @@ score a little lower.
 4. **Measure on guesses you haven't seen.** 36 of 40 on our own stories became 29 of 80 on new ones.
 5. **Feedback is part of correctness.** One reaction for both "nearly" and "no" sent players the wrong way.
 6. **Fix the question, not the list.** Comparing passages covers stories that haven't been written yet.
+7. **Keep the test out of the prompt.** An example copied from the eval passes without proving anything.
 
 ## 8. Known limits
 
