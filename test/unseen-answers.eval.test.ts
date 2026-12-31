@@ -51,8 +51,8 @@ describe("guesses written without seeing the rules", () => {
   // Two limits that should only get better
   it("wins or gets 👀 for most right descriptions", () => {
     const got = right.map(row => result(row, accurate(row)));
-    expect(got.filter(r => r === "verified").length).toBeGreaterThanOrEqual(30);
-    expect(got.filter(r => r === "verified" || r === "close").length).toBeGreaterThanOrEqual(64);
+    expect(got.filter(r => r === "verified").length).toBeGreaterThanOrEqual(32);
+    expect(got.filter(r => r === "verified" || r === "close").length).toBeGreaterThanOrEqual(66);
   });
   it("lets few wrong guesses through when the AI always agrees with the player", () =>
     expect(wrong.filter(row => result(row, lying(row)) === "verified").length).toBeLessThanOrEqual(12));

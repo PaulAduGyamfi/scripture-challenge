@@ -92,8 +92,8 @@ at 56 other puzzles were written, in slang, without seeing the rules.
 | Those 192 guesses, with an AI that reads them correctly | Before the review | First run after it | Now |
 |---|---|---|---|
 | Wrong guesses that win (of 112) | 19 | 4 | 0 |
-| Right descriptions that win (of 80) | 33 | 29 | 30 |
-| Right descriptions that win or get 👀 | 37 | 33 | 64 |
+| Right descriptions that win (of 80) | 33 | 29 | 32 |
+| Right descriptions that win or get 👀 | 37 | 33 | 66 |
 
 Only "first run" is a fair test of unseen guesses: the four wins were all wrong numbers, and were fixed after
 seeing them. With an AI that always agrees with the player, 12 of the 112 still win (36 before).
@@ -108,15 +108,22 @@ points for a wrong one, and 👀 now tells most of those players they're close.
 |---|---|---|---|---|---|
 | v3.0 | 95.7% of 138 guesses | 0 | 1.3 s | $0.12 | Fail |
 | v3.1 | 96.4% of 140 guesses | 0 | 1.1 s | $0.13 | Fail |
-| v3.2 | Not run yet | | | | |
+| v3.2 | 96.4% of 140 guesses | 0 | 1.4 s | $0.15 | Fail |
+| v3.3 | Not run yet | | | | |
 
 The six misses never gave points to a wrong answer. In at least three, the AI called a guess ambiguous because
 several people could fit, such as a name shared by two people. v3.1 tells it to pick the best fit.
 
 v3.1 showed what the AI answered on each miss, and one was our own bug. "The queen who saved the Jews" most
 likely failed because the reply listed verses from many chapters of Esther, passed a length limit set before
-the AI had to give verses, and was cut off. In a real game the player would have seen nothing. v3.2 gives replies more room,
-has the AI work out what the words mean before it decides.
+the AI had to give verses, and was cut off. In a real game the player would have seen nothing. v3.2 gives replies more room
+and has the AI work out what the words mean before it decides.
+
+v3.2 showed that some misses were ours. For one, the AI named the right story, which starts four verses before
+the reference, in the chapter before. Our code counted passages, one in and one out, and refused it. It now
+counts verses. A plain one-word guess no longer depends on the AI being sure. And the AI had a verdict called
+"ambiguous", so it used it for descriptions that could fit two people, whatever the instructions said. In v3.3
+that verdict is called "several guesses", which is what it was for.
 
 ## 7. Lessons
 

@@ -72,8 +72,10 @@ function storyTold(
   const books = new Set(passage.ranges.map(r => r.book));
   const same = described.filter(d => books.has(d.book));
   const right = same.filter(d => passage.ranges.some(r => overlaps(d, r, named)));
-  // More than half, so listing every chapter about Joseph doesn't count
-  if (right.length * 2 <= same.length) return null;
+  // More than half of the verses, so listing every chapter about Joseph doesn't count. A story can start a few
+  // verses before the reference, in the chapter before it.
+  const count = (list: Verses[]) => list.reduce((sum, v) => sum + (v.to ?? 1) - (v.from ?? 1) + 1, 0);
+  if (count(right) * 2 <= count(same)) return null;
   if (!passage.broad) return passage;
 
   // The sheet only gives chapters, so look at just the verses the AI gave. They must be where the listed answer
@@ -198,14 +200,24 @@ function isClose(message: string, puzzle: Puzzle): boolean {
   );
 }
 
+// "I think it's Joseph" and "it's sinew for sure" are plain guesses, even if the AI wonders which Joseph. This only
+// decides between 🤔, 👀 and nothing: a listed answer has already won by now.
+const isOneWord = (message: string): boolean =>
+  /^\W*(?:i think|i guess|maybe|is it|it['’]?s|it is|(?:my|the) (?:answer|guess) is)\b/i.test(message) &&
+  isAnswerAttempt(message) &&
+  keyWords(message).length === 1;
+
 export function verifyInterpretation(
   message: string,
   puzzle: Puzzle,
   result: Interpretation | "not_a_guess"
 ) {
   if (result === "not_a_guess") return result;
-  if (result.intent !== "answer")
-    return result.intent === "ambiguous" && isClose(message, puzzle) ? "close" : result.intent;
+  if (result.intent !== "answer") {
+    const oneWord = isOneWord(message);
+    if ((oneWord || result.intent === "ambiguous") && isClose(message, puzzle)) return "close";
+    return oneWord && result.intent === "ambiguous" ? "wrong" : result.intent;
+  }
   const id = plain(result.candidate);
   if (!id) return "not_a_guess";
   const accepted =

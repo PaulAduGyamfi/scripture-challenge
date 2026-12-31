@@ -436,3 +436,51 @@ describe("in the real game", () => {
     expect(state.load()).toEqual(before);
   });
 });
+
+describe("a story that starts in the chapter before the reference", () => {
+  const plagues = {
+    game: "emoji" as const,
+    answers: ["The plague of frogs"],
+    passage: passageOf("Exodus 8"),
+  };
+  const told = (passages: Verses[]) =>
+    verifyInterpretation("frogs all over the houses", plagues, {
+      intent: "answer",
+      candidate: "Moses",
+      passages,
+    });
+
+  it("wins when most of its verses are in the reference", () =>
+    expect(
+      told([
+        { book: "Exodus", chapter: 7, from: 25, to: 25 },
+        { book: "Exodus", chapter: 8, from: 1, to: 15 },
+      ])
+    ).toBe("verified"));
+
+  it("doesn't win when most of them are somewhere else", () =>
+    expect(
+      told([
+        { book: "Exodus", chapter: 7, from: 1, to: 25 },
+        { book: "Exodus", chapter: 8, from: 1, to: 15 },
+      ])
+    ).not.toBe("verified"));
+});
+
+describe("a plain one-word guess the AI wasn't sure about", () => {
+  const verdict = (guess: string, listed: string, intent: "ambiguous" | "not_a_guess") =>
+    verifyInterpretation(guess, { game: "riddle", answers: [listed] }, { intent });
+
+  it("is 👀 when it's part of the answer, whatever the AI says", () => {
+    expect(verdict("it's the basket", "The basket of bulrushes", "not_a_guess")).toBe("close");
+    expect(verdict("I think it's the basket", "The basket of bulrushes", "ambiguous")).toBe("close");
+  });
+  it("is wrong when it names someone else", () => {
+    expect(verdict("maybe Miriam", "Deborah", "ambiguous")).toBe("wrong");
+    expect(verdict("is it James?", "Deborah", "ambiguous")).toBe("wrong");
+  });
+  it("never wins, and leaves chat and several guesses alone", () => {
+    expect(verdict("it's raining", "Deborah", "not_a_guess")).toBe("not_a_guess");
+    expect(verdict("I think it's Miriam or Ruth", "Deborah", "ambiguous")).toBe("ambiguous");
+  });
+});

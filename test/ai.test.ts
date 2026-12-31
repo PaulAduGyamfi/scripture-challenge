@@ -197,7 +197,7 @@ describe("judge reply format", () => {
           type: "object",
           properties: {
             reading: { type: "string" },
-            intent: { type: "string", enum: ["answer", "ambiguous", "not_a_guess"] },
+            intent: { type: "string", enum: ["answer", "several_guesses", "not_a_guess"] },
             candidate: { type: ["string", "null"] },
             passages: {
               type: "array",
@@ -222,12 +222,12 @@ describe("judge reply format", () => {
   });
 
   it.each([
-    ["ambiguous", null],
-    ["not_a_guess", null],
-    ["ambiguous", "Noah"],
-    ["not_a_guess", "Noah"],
-  ])("reads %s and drops candidate %j", async (intent, candidate) => {
-    claudeSays(JSON.stringify({ intent, candidate }));
+    ["several_guesses", null, "ambiguous"],
+    ["not_a_guess", null, "not_a_guess"],
+    ["several_guesses", "Noah", "ambiguous"],
+    ["not_a_guess", "Noah", "not_a_guess"],
+  ])("reads %s and drops candidate %j", async (said, candidate, intent) => {
+    claudeSays(JSON.stringify({ intent: said, candidate }));
     expect(await judgeRiddleGuess("the boat builder", noah)).toEqual({ intent });
   });
 
@@ -343,7 +343,7 @@ describe("AI_JUDGING switch", () => {
     vi.stubEnv("AI_JUDGING", value);
     claudeSays(JSON.stringify({ intent: "answer", candidate: "Noah" }));
     expect(await judgeStoryGuess(PLAYER_TEXT, jonah)).toEqual({ intent: "answer", candidate: "Noah" });
-    claudeSays(JSON.stringify({ intent: "ambiguous" }));
+    claudeSays(JSON.stringify({ intent: "several_guesses" }));
     expect(await judgeRiddleGuess(PLAYER_TEXT, noah)).toEqual({ intent: "ambiguous" });
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1]?.[0].messages[0].content).toBe(
