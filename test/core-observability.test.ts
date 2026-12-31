@@ -81,3 +81,28 @@ it.each(["riddle", "emoji"])("flags an unverified %s win separately from chatter
   });
   expect(info.mock.calls[1]?.[0]).not.toHaveProperty("rejectedAiWin");
 });
+
+it.each([
+  ["an open riddle", "riddle", "on", "chatter"],
+  ["an open emoji game", "emoji", "on", "chatter"],
+  ["no open game", "none", "on", "ignored"],
+  ["judging off", "riddle", "off", "ignored"],
+])("logs everyday chat with %s (game %s, judging %s) as %s", async (_label, open, judging, path) => {
+  vi.stubEnv("AI_JUDGING", judging);
+  if (open === "riddle") {
+    fakes.riddles = [fakes.noah];
+    await core.newRiddle();
+  }
+  if (open === "emoji") {
+    fakes.stories = [fakes.jonah];
+    await core.newEmojiGame();
+  }
+  const info = vi.spyOn(logger, "info").mockImplementation(() => {});
+  await core.handleMessage(AMA, "Ama", "good morning everyone");
+  expect(aiMock.judgeRiddleGuess).not.toHaveBeenCalled();
+  expect(aiMock.judgeStoryGuess).not.toHaveBeenCalled();
+  expect(info).toHaveBeenCalledOnce();
+  const event = info.mock.calls[0]?.[0];
+  expect(event).toMatchObject({ event: "message", path, verdict: "ignored" });
+  expect(event).not.toHaveProperty("snippet");
+});

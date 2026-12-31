@@ -43,7 +43,7 @@ export type Decision = { ask: Question } | { reply: Reply | null; cheer?: Win["c
 
 // For the log line about the message
 export interface Trace {
-  path?: "ai_ref" | "ai_riddle" | "ai_emoji";
+  path?: "ai_ref" | "ai_riddle" | "ai_emoji" | "chatter";
   verification?: ReturnType<typeof verifyInterpretation>;
   rejectedAiWin?: boolean;
 }
@@ -112,7 +112,10 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
   }
 
   // A proposed identity also needs independent evidence from the original message
-  const judgeable = !guess && /[a-z]{3}/i.test(text) && !isChatter(text);
+  const wordy = !guess && /[a-z]{3}/i.test(text);
+  const judgeable = wordy && !isChatter(text);
+  // Logged apart from other ignored messages, to measure the AI calls the filter saves
+  if (wordy && !judgeable && judgingOn() && [riddle, game].some(g => g && !g.closed)) trace.path = "chatter";
   let judgedWrong = false;
   for (const [about, open, finding] of [
     ["riddle", riddle, found.riddle],

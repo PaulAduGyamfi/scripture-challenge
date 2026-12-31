@@ -167,3 +167,9 @@ it("exports verification categories without candidate or evidence text", async (
   ]);
   expect(JSON.stringify(batch())).not.toContain("sensitive");
 });
+
+it("forwards the chatter path", async () => {
+  monitor({ ...message, path: "chatter", rejectedAiWin: false });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(batch()[0]).toMatchObject({ event: "message", path: "chatter" });
+});
