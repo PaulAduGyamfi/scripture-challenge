@@ -120,24 +120,33 @@ const numberBooks = (text: string): string =>
 
 // The book name just before a chapter number, trying 3 words, then 2, then 1,
 // so "song of solomon" and "1 john" win over "solomon" and "john"
-function bookBefore(text: string): Book | null {
+function bookBefore(text: string): { book: Book; start: number } | null {
   const before = text.replace(/\b(chapter|chap|ch)\.?\s*$/, "");
   for (let n = 3; n >= 1; n--) {
     const name = before.match(new RegExp(`(?:[1-3]\\s*)?[a-z]+(?:\\s+[a-z]+){${n - 1}}[\\s.]*$`))?.[0];
     const book = name ? findBook(name.replace(/[\s.]+$/, "")) : null;
-    if (book) return book;
+    if (name && book) return { book, start: before.length - name.length };
   }
   return null;
 }
 
 // Finds things like "John 3:16", "jn 3 16", "1 cor 13v4", "first john 4:8",
 // "Song of Solomon 2:1", "psalm 23 verse 1", "john chapter 3 vs 16"
-export function parseReference(message: string): Guess | null {
+export const parseReference = (message: string): Guess | null => splitReference(message)?.guess ?? null;
+
+// The reference, and what else the message says: "Mark 14:51 NKJV - the young man" -> "the young man"
+export function splitReference(message: string): { guess: Guess; rest: string } | null {
   const text = numberBooks(message);
   const chapterVerse = /(\d+)\s*(?::|\.|v(?:erse|s)?\.?|\s)\s*(\d+)/g;
   for (const m of text.matchAll(chapterVerse)) {
-    const book = bookBefore(text.slice(0, m.index));
-    if (book) return { book, chapter: Number(m[1]), verse: Number(m[2]) };
+    const found = bookBefore(text.slice(0, m.index));
+    if (!found) continue;
+    const before = text.slice(0, found.start);
+    const after = text
+      .slice(m.index + m[0].length)
+      .replace(/^(?:\s*[-–,]\s*\d+)*(?:\s*[a-z]{0,3}[kv]v\b)?/, "");
+    const rest = `${before} ${after}`.replace(/\(\s*\)/g, " ").replace(/^[\s,.:;–-]+|[\s,.:;–-]+$/g, "");
+    return { guess: { book: found.book, chapter: Number(m[1]), verse: Number(m[2]) }, rest };
   }
   return null;
 }

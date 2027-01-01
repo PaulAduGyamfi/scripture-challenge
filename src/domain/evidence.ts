@@ -1,5 +1,6 @@
 import { answerPhrase, isAnswerAttempt } from "./answer-intent";
 import { isChatter } from "./chatter";
+import { describesAnswer, saysWho } from "./describes";
 import { namesStory } from "./matching";
 import { answersRiddle } from "./riddle-matching";
 import {
@@ -227,6 +228,20 @@ function isPartOfAnswer(message: string, { answers, passage }: Puzzle): boolean 
   });
 }
 
+// Did the AI name the answer?
+export function isAccepted(candidate: string, puzzle: Puzzle): boolean {
+  const id = plain(candidate);
+  if (!id) return false;
+  return (
+    puzzle.answers.some(a => plain(a) === id) ||
+    (puzzle.game === "riddle" &&
+      (answersRiddle(candidate, puzzle.answers) ||
+        // However the AI words it: "the youth who fled naked" for "The young man at the arrest"
+        describesAnswer(candidate, puzzle.answers, puzzle.passage))) ||
+    (puzzle.game === "emoji" && namesStory(candidate, puzzle.answers))
+  );
+}
+
 export function verifyInterpretation(
   message: string,
   puzzle: Puzzle,
@@ -239,19 +254,22 @@ export function verifyInterpretation(
     // One meaningful word can't be several guesses
     return several && isAnswerAttempt(message) && keyWords(message).length === 1 ? "wrong" : result.intent;
   }
-  const id = plain(result.candidate);
-  if (!id) return "not_a_guess";
-  const accepted =
-    puzzle.answers.some(a => plain(a) === id) ||
-    (puzzle.game === "riddle" && answersRiddle(result.candidate, puzzle.answers)) ||
-    (puzzle.game === "emoji" && namesStory(result.candidate, puzzle.answers));
+  if (!plain(result.candidate)) return "not_a_guess";
+  const accepted = isAccepted(result.candidate, puzzle);
   const supported = supportedDescription(message, puzzle.evidence ?? []);
   if (accepted && supported) return "verified";
   const { passage } = puzzle;
   const story = passage && storyTold(message, result.passages, puzzle, passage, accepted);
   if (story && fitsPassage(message, puzzle, story, accepted)) return "verified";
   // The AI found the right story without knowing it, but the player's words don't prove it: no points, and no 🤔
-  const found = story && (puzzle.game === "emoji" || accepted) && !namesOthers(message, passage);
-  if (found || isClose(message, puzzle)) return "close";
+  const namesSomeone = keyWords(answerPhrase(message)).some(
+    w =>
+      passage?.allNames.has(w) && !passage.names.has(w) && !puzzle.answers.some(a => keyWords(a).includes(w))
+  );
+  const found =
+    story && (puzzle.game === "emoji" || accepted || !namesSomeone) && !namesOthers(message, passage);
+  // Right, with a detail the verses don't have: "Young man seized by Roman soldiers"
+  const saysAnswer = accepted && saysWho(message, puzzle.answers, passage);
+  if (found || saysAnswer || isClose(message, puzzle)) return "close";
   return accepted || supported ? "unverified" : "wrong";
 }

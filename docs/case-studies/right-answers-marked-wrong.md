@@ -165,3 +165,27 @@ at 0. That change came after the live run, and doesn't touch the prompt.
 
 - TODO(owner): after a week of games, compare 🤔, 👀 and wins from descriptions with the week before
 - TODO(owner): how players reacted, shared with permission
+
+## Later: answers without a name
+
+The first live day showed a gap. A riddle's answer was someone the Bible doesn't name, and right descriptions of
+them got 🤔. The check still needed the AI's wording to match the sheet's, and the tests had mostly assumed it would.
+Of 727 riddles, 253 only have answers of three or more words, so this wasn't about one riddle.
+
+`src/domain/describes.ts` now compares meaning instead, without the AI: the guess must be the same kind of person or
+thing ("young man"), and the rest of what it says must fit the riddle's own verses. For someone the Bible doesn't
+name, "an unknown man" is enough. The AI's wording is checked the same way, so it no longer has to copy the sheet.
+Known limits: a riddle with only chapters as its reference doesn't get this, and "the blind man" wins any riddle
+whose answer is a blind man.
+
+Then players' next guesses were checked against every riddle in the sheet, not just the one they complained about.
+458 right answers a person might type, for about 90 riddles, went from 140 wins to 231. What changed:
+
+- `src/domain/answer-forms.ts` writes each listed answer the other ways it could be written: "the wife of Lot" for
+  "Lot's wife", a pair or a list of names in any order, or without its brackets.
+- "Unknown" and "the Bible doesn't name him" win because the Bible leaves the person unnamed, not because of the
+  words. So "an unknown king" doesn't win when the Bible names the king.
+- A right answer with one detail the verses don't have, or just the riddle's own verse, gets 👀, not 🤔 or silence.
+
+Code can't know that the criminal on the cross is "the good thief", or that Paul's sister's son is his nephew.
+Titles like those belong in the sheet's `Answers`, separated by commas.
