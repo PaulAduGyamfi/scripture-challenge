@@ -139,6 +139,31 @@ describe("loadRiddles", () => {
     expect(console.warn).toHaveBeenCalledOnce();
   });
 
+  it("keeps an answer that is a list of names whole", async () => {
+    vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/riddles.csv");
+    const rows = [
+      '"Shadrach, Meshach and Abednego"',
+      '"Simon, a tanner"',
+      '"James and John, the sons of Zebedee"',
+      '"Shadrach, Meshach, and Abednego"',
+      // Alternatives, not a list
+      '"Aaron, Moses and Aaron"',
+      '"The two spies, Joshua and Caleb"',
+      '"The sons of thunder, James and John"',
+    ];
+    vi.stubGlobal("fetch", respond(["Riddle,Answers", ...rows.map((r, i) => `Riddle ${i},${r}`)].join("\n")));
+    const { loadRiddles } = await freshSheet();
+    expect((await loadRiddles()).map(r => r.answers)).toEqual([
+      ["Shadrach, Meshach and Abednego"],
+      ["Simon", "a tanner"],
+      ["James and John", "the sons of Zebedee"],
+      ["Shadrach, Meshach, and Abednego"],
+      ["Aaron", "Moses and Aaron"],
+      ["The two spies", "Joshua and Caleb"],
+      ["The sons of thunder", "James and John"],
+    ]);
+  });
+
   it("returns nothing when there's no Riddles tab", async () => {
     vi.stubEnv("RIDDLES_CSV_URL", "");
     const { loadRiddles } = await freshSheet();

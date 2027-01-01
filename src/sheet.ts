@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import { z } from "zod";
 import { env, optionalEnv } from "./config";
+import { wholeList } from "./domain/answer-forms";
 import { findBook } from "./game";
 import type { Riddle, Scripture, Story, WordSearchSource } from "./types";
 
@@ -157,7 +158,9 @@ export async function loadRiddles(): Promise<Riddle[]> {
                 .filter(Boolean),
             }
           : {}),
-        answers: r.data.Answers.split(",")
+        // One name from a list of names isn't the answer
+        answers: [wholeList(r.data.Answers) ?? r.data.Answers.split(",")]
+          .flat()
           .map(a => a.trim())
           .filter(Boolean),
         reference: r.data.Reference || undefined,

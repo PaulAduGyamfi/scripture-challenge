@@ -6,6 +6,7 @@ import { passageOf } from "./bible";
 import { lateAnswer, onTrackAnswer, winEmoji, winReview, winRiddle, winToday, type Win } from "./answers";
 import { dayKey } from "./domain/calendar";
 import { isChatter } from "./domain/chatter";
+import { solvesRiddle, tellsVerse } from "./domain/describes";
 import { verifyInterpretation, type Interpretation } from "./domain/evidence";
 import {
   isCorrect,
@@ -16,7 +17,6 @@ import {
   quotesVerse,
   startsVerse,
 } from "./domain/matching";
-import { answersRiddle } from "./domain/riddle-matching";
 import { guessedWord } from "./domain/wordsearch";
 import type { Reply } from "./format";
 import type { EmojiGame, RiddleGame, State } from "./state";
@@ -52,6 +52,8 @@ export interface Trace {
 }
 
 const judgingOn = () => process.env.AI_JUDGING?.trim().toLowerCase() !== "off";
+const solves = (text: string, { answers, reference }: RiddleGame) =>
+  solvesRiddle(text, answers, passageOf(reference));
 const nothing: Decision = { reply: null };
 const react = (emoji: string): Decision => ({ reply: { kind: "react", emoji } });
 
@@ -118,17 +120,18 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
 
   // Bible Riddle and Emoji Bible answers are names, so they're checked last: open games first,
   // then today's closed ones, so a late right answer gets 👏 (or nothing, once revealed)
-  if (riddle && !riddle.closed && answersRiddle(text, riddle.answers))
+  if (riddle && !riddle.closed && solves(text, riddle))
     return { reply: winRiddle(s, riddle, senderId, senderName, sentAt) };
   if (game && !game.closed && namesStory(text, game.answers, passageOf(game.reference)))
     return { reply: winEmoji(s, game, senderId, senderName, sentAt) };
   for (const g of [riddle, game]) {
-    if (
-      g?.closed &&
-      ("riddle" in g ? answersRiddle(text, g.answers) : namesStory(text, g.answers, passageOf(g.reference)))
-    )
+    if (g?.closed && ("riddle" in g ? solves(text, g) : namesStory(text, g.answers, passageOf(g.reference))))
       return g.winner ? react("👏") : nothing;
   }
+
+  // The riddle's own verse, but not who or what it's about. It would otherwise get 🤔 for the morning puzzle.
+  const verse = riddle && !riddle.closed ? (guess ?? parseReference(text)) : null;
+  if (verse && tellsVerse(passageOf(riddle?.reference), verse)) return react("👀");
 
   // A proposed identity also needs independent evidence from the original message
   const wordy = !guess && /[a-z]{3}/i.test(text);

@@ -1,5 +1,6 @@
+import { answerForms } from "./answer-forms";
 import { closeEnough } from "./matching";
-import { digits } from "./numbers";
+import { digits, joinNumbers } from "./numbers";
 import { canonical, joinWords } from "./words";
 
 // Only omit reviewed modifiers. Colours, titles, and relationships often identify the answer.
@@ -60,11 +61,12 @@ function guessPhrase(text: string): string {
   );
 }
 
+// "The widow at Zarephath" is the widow of Zarephath: where doesn't depend on the small word
+const PLACED = new Set(["at", "in", "from", "on"]);
 function tokens(phrase: string): string[] {
-  return phrase
-    .split(" ")
-    .filter(w => w && !["the", "a", "an"].includes(w))
-    .map(digits);
+  return joinNumbers(phrase.split(" ").filter(w => w && !["the", "a", "an"].includes(w)))
+    .map(digits)
+    .map(w => (PLACED.has(w) ? "of" : w));
 }
 
 function sameWord(actual: string, expected: string): boolean {
@@ -74,6 +76,10 @@ function sameWord(actual: string, expected: string): boolean {
   if (expected.endsWith("s") && !/(ss|us|is|moses)$/.test(expected) && actual + "s" === expected) return true;
   return closeEnough(actual, expected, 6);
 }
+
+// "The walls of Jericho" for the wall, but one king isn't the book of Kings
+const pluralOf = (actual: string, expected: string): boolean =>
+  expected.length >= 4 && actual === expected + "s" && !countRequired.has(actual);
 
 function matches(guess: string[], answer: string[], possessive: boolean): boolean {
   if (!answer.length || !guess.length) return false;
@@ -87,7 +93,8 @@ function matches(guess: string[], answer: string[], possessive: boolean): boolea
       if (current === "and" || current === "n") i++;
       continue;
     }
-    if (current && sameWord(current, word)) {
+    // An answer of one word is often a name, and Annas isn't Anna
+    if (current && (sameWord(current, word) || (answer.length > 1 && pluralOf(current, word)))) {
       matched = true;
       i++;
       continue;
@@ -112,7 +119,7 @@ export function answersRiddle(message: string, answers: string[]): boolean {
   const phrase = guessPhrase(raw);
   const possessive = /\b[a-z]+['’]s\b/i.test(message.replace(/\bit['’]s\b/gi, ""));
   const guess = tokens(phrase);
-  return answers.some(answer => {
+  return answers.flatMap(answerForms).some(answer => {
     const full = normalize(answer);
     if (!full) return false;
     if (raw === full || phrase === full) return true;

@@ -138,6 +138,25 @@ describe("matches the real game", () => {
       expect(seen(await core.handleMessage(AMA, "Ama", message))).toBe(shown(got));
     });
 
+  it.each([
+    ["the young man who fled naked", "win", "win"],
+    ["Mark 14:51 - the young man who fled naked", "win", "win"],
+    ["Mark 14:51", "close", "👀"],
+    ["Mark 14:10", "wrong", "🤔"],
+  ])("riddle with a verse: %s as %s", async (message, label, reaction) => {
+    const puzzle = {
+      answers: ["The young man at the arrest of Jesus"],
+      evidence: [],
+      reference: "Mark 14:51-52",
+      riddle: "Who am I?",
+    };
+    fakes.riddles = [puzzle];
+    await core.newRiddle();
+    const { got } = await evaluateRow({ ...riddle(message, label), context: { puzzle } } as Row, ai);
+    expect(got).toBe(label);
+    expect(seen(await core.handleMessage(AMA, "Ama", message))).toBe(reaction);
+  });
+
   // The posted verse is John 3:16
   it.each(verseCases)("verse: %s as %s", async (message, _label, aiSays) => {
     create.mockResolvedValue(reply(aiSays));
