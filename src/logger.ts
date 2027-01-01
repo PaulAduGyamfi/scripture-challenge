@@ -57,7 +57,23 @@ export function errorKind(error: unknown): string {
   return "Error";
 }
 
-// Haiku 4.5 standard rates, https://platform.claude.com/docs/en/about-claude/pricing
-export function estimatedCostUsd(inputTokens: number, outputTokens: number): number {
-  return (inputTokens + 5 * outputTokens) / 1_000_000;
+// Standard rates in US dollars per million tokens, input then output, from
+// https://platform.claude.com/docs/en/about-claude/pricing. Matched on the start of the model ID, so
+// dated IDs like claude-haiku-4-5-20251001 work. Add a model here before using it.
+const PRICES: [prefix: string, input: number, output: number][] = [
+  ["claude-haiku-4-5", 1, 5],
+  ["claude-haiku-5-5", 0.1, 0.5], // prompts up to 100,000 tokens, which every prompt here is
+  ["claude-sonnet-5-5", 2, 10],
+  ["claude-sonnet-5-6", 2, 10],
+];
+
+// undefined for a model missing from PRICES: a gap in the logs, never a wrong number
+export function estimatedCostUsd(
+  model: string,
+  inputTokens: number,
+  outputTokens: number
+): number | undefined {
+  const price = PRICES.find(([prefix]) => model.startsWith(prefix));
+  if (!price) return undefined;
+  return (inputTokens * price[1] + outputTokens * price[2]) / 1_000_000;
 }

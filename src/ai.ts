@@ -43,7 +43,7 @@ function logAi(fn: string, start: number, usage: Usage, outcome: string, error?:
     promptVersion: PROMPT_VERSION,
     latencyMs: Date.now() - start,
     ...usage,
-    estimatedCostUsd: estimatedCostUsd(usage.inputTokens, usage.outputTokens),
+    estimatedCostUsd: estimatedCostUsd(model, usage.inputTokens, usage.outputTokens),
     outcome,
     error,
   });
@@ -92,10 +92,12 @@ async function runAi<T>(fn: string, work: (ask: Ask) => Promise<T>): Promise<T> 
   const judge = fn === "judgeStoryGuess" || fn === "judgeRiddleGuess";
   // Scheduled posts: about two a day, and without its clue the Emoji Bible game can't go out
   const essential = fn === "makeHint" || fn === "makeEmoji";
+  let model = MODEL; // the one actually asked, for the log
   let called = false;
   let capped = false;
   try {
     const result = await work((system, message, schema, options) => {
+      model = options?.model ?? MODEL;
       // !ask has its own daily budget, so questions can't use up the games' calls
       if (fn === "answerQuestion" ? !takeQaCall() : !takeAiCall({ essential })) {
         capped = true;
@@ -114,11 +116,11 @@ async function runAi<T>(fn: string, work: (ask: Ask) => Promise<T>): Promise<T> 
             ? String(result.intent)
             : "not_a_guess"
           : "success";
-    logAi(fn, start, usage, outcome);
+    logAi(fn, start, usage, outcome, undefined, model);
     return result;
   } catch (err) {
-    if (capped) logAi(fn, start, usage, "capped");
-    else logAi(fn, start, usage, "error", errorKind(err));
+    if (capped) logAi(fn, start, usage, "capped", undefined, model);
+    else logAi(fn, start, usage, "error", errorKind(err), model);
     throw err;
   }
 }
