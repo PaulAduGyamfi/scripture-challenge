@@ -18,8 +18,12 @@ describe("protect-files hook", () => {
     ".env.local",
     "state.json",
     "state.json.tmp",
+    "data/scripture.db",
+    "data/scripture.db-wal",
+    "data/old-2026-12-25-010211/scripture.db",
     "backups/state-2026-03-04.json",
     ".wwebjs_auth/session/Default/Cookies",
+    ".baileys_auth/creds.json",
     "scripts/deploy.sh",
     "src/../.env",
   ])("blocks %s with exit 2 and a reason", file => {
@@ -37,6 +41,7 @@ describe("protect-files hook", () => {
     ".env.example",
     "scripts/offsite-backup.sh",
     "docs/state.json",
+    "docs/data/notes.md",
     "AGENTS.md",
     "/tmp/elsewhere/.env",
   ])("allows %s with exit 0", file => {

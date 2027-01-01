@@ -5,17 +5,19 @@ layout we're moving toward. The rules the code must keep (I1–I6) are in [AGENT
 
 ## 1. Current architecture
 
-One Node.js process, run by pm2 on a single server. All game state is one JSON file.
+One Node.js process, run by pm2 on a single server. All game state is in one SQLite database.
 
 ```mermaid
 flowchart LR
-  WA["WhatsApp group"] <-->|"messages, posts, reactions<br/>(whatsapp-web.js + Chrome)"| BOT
+  WA["WhatsApp group"] <-->|"messages, posts, reactions<br/>(whatsapp-web.js + Chrome)"| WAT
   CLI["Terminal"] <--> SIM
 
   subgraph process["Node.js process"]
-    BOT["bot.ts<br/>connection, commands,<br/>cron, health check"]
+    WAT["transport/<br/>WhatsApp adapter"]
+    BOT["bot.ts<br/>commands, pacing,<br/>health check"]
+    SCHED["scheduler.ts, jobs.ts<br/>due posts, once each"]
     SIM["sim.ts<br/>terminal simulator"]
-    CORE["core.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
+    CORE["core.ts, decide.ts, answers.ts, replies.ts,<br/>players.ts, format.ts, schedule.ts<br/>game flow, messages, SCHEDULE, inOrder queue"]
     GAME["domain/<br/>pure rules: matching, scoring,<br/>streaks, calendar"]
     AI["ai.ts<br/>prompts, Claude calls"]
     SHEET["sheet.ts<br/>CSV download + validation"]
@@ -23,7 +25,10 @@ flowchart LR
     CONFIG["config.ts<br/>.env"]
   end
 
+  WAT <--> BOT
   BOT --> CORE
+  BOT --> SCHED
+  SCHED --> CORE
   SIM --> CORE
   CORE --> GAME
   CORE --> AI
@@ -37,28 +42,28 @@ flowchart LR
 
   AI <-->|"HTTPS"| CLAUDE["Claude API"]
   SHEET <-->|"HTTPS, published CSV"| GS["Google Sheets"]
-  STATE <-->|"fs"| FILES[("state.json<br/>backups/")]
+  STATE <-->|"fs"| FILES[("data/scripture.db<br/>state.json (copy)<br/>backups/")]
 ```
 
 `types.ts` (books, shared types) is imported by most files and is left off the diagram.
 
 ### Daily schedule
 
-The source of truth is `SCHEDULE` in `src/schedule.ts`; `bot.ts` runs it with node-cron in the
+The source of truth is `SCHEDULE` in `src/schedule.ts`; `src/scheduler.ts` runs it in the
 `TZ_NAME` time zone (default `America/New_York`). If you change one, change this table too.
 
 | Time | Cron | Job |
 |---|---|---|
 | 6:50 AM daily | `50 6 * * *` | Reminder: puzzle in 10 minutes |
-| 6:55 AM daily | `55 6 * * *` | Back up `state.json` to `backups/` (no post) |
+| 6:55 AM daily | `55 6 * * *` | Save a JSON copy of the game to `backups/` (no post) |
 | 7:00 AM daily | `0 7 * * *` | Morning puzzle |
 | 9:50 AM daily | `50 9 * * *` | Reminder: Bible Riddle (only with a Riddles tab) |
 | 10:00 AM daily | `0 10 * * *` | Bible Riddle opens |
 | 12:00 PM daily | `0 12 * * *` | Bible Riddle closes (answer shown if unsolved) |
 | 12:00 PM daily | `0 12 * * *` | First hint, written by AI; the speed bonus ends |
-| 1:50 PM daily | `50 13 * * *` | Reminder: Midday Review (only once there are enough old verses) |
-| 2:00 PM daily | `0 14 * * *` | Midday Review opens |
-| 5:00 PM daily | `0 17 * * *` | Midday Review closes (answer shown if unsolved) |
+| 1:50 PM daily | `50 13 * * *` | Reminder: Word Search (only with a WordSearch tab) |
+| 2:00 PM daily | `0 14 * * *` | Word Search opens |
+| 5:00 PM daily | `0 17 * * *` | Word Search closes (unfound words shown); also closes a Midday Review an admin started |
 | 6:00 PM daily | `0 18 * * *` | Last hint: the book |
 | 6:50 PM daily | `50 18 * * *` | Reminder: Emoji Bible (only with a Stories tab) |
 | 7:00 PM daily | `0 19 * * *` | Emoji Bible opens |
@@ -67,19 +72,22 @@ The source of truth is `SCHEDULE` in `src/schedule.ts`; `bot.ts` runs it with no
 | 8:05 PM Sundays | `5 20 * * 0` | Weekly wrap leaderboard |
 | 9:00 PM daily | `0 21 * * *` | Morning puzzle answer revealed if unsolved |
 
-node-cron doesn't catch up: a job whose minute passes while the bot is down or restarting is
-skipped. Don't deploy in the 10 minutes before a game.
+Every 30 seconds the scheduler looks for slots that are due and not yet in the `scheduled_jobs` table, so a
+post missed during a restart goes out when the bot is back: up to 2 hours late, 90 minutes for the riddle,
+30 for Emoji Bible and 5 for the reminders (`CATCH_UP_MIN`). A slot is claimed before it's sent and never
+resent ([ADR 0007](adr/0007-post-each-slot-at-most-once.md)), so a crash in the middle of a send loses that
+post. Still avoid deploying in the 10 minutes before a game.
 
 ### Trust boundaries
 
 **Where player text enters.** Only `onMessage` in `src/bot.ts`, for messages in `GROUP_ID`:
 
-- the message text → `core.handleMessage` → `game.ts` matching (`parseReference`, `matchesDecode`,
+- the message text → `core.handleMessage` → `decide.ts` → `domain/matching.ts` (`parseReference`, `matchesDecode`,
   `startsVerse`, `quotesVerse`, `namesStory`), and on to the AI in `aiReadGuess`,
   `judgeRiddleGuess` and `judgeStoryGuess`;
 - the WhatsApp display name (`pushname`, set by the player) → stored in `state.json` and sent to
   the AI in `celebrate`;
-- the message timestamp (`msg.timestamp`) → the speed bonus and Quick Draw;
+- the message timestamp (`msg.timestamp`, `sentAt` after `transport/`) → the speed bonus and Quick Draw;
 - the sender ID → admin commands when it equals `ADMIN_ID`.
 
 **Where sheet content enters.** `sheet.ts` validates the shape of each row with Zod, but the text
@@ -91,14 +99,21 @@ skipped. Don't deploy in the 10 minutes before a game.
 |---|---|---|
 | `aiReadGuess` | a guessed reference | Yes: Zod, `findBook`, then `isCorrect` against the answer, which the AI never sees |
 | `judgeRiddleGuess`, `judgeStoryGuess` | **points and closing the game** | **No.** A `correct` verdict wins outright (known violation of I1; `AI_JUDGING=off` disables it) |
-| `makeHint` | posted to the group | None |
+| `makeHint` | posted to the group | Yes: `hintProblem` rejects the book name, digits and longer words of the verse; one retry, then the clue's first word |
 | `celebrate` | posted to the group, inside the win message | None |
 | `makeEmoji` | posted to the group as the Emoji Bible clue | Rejects ASCII letters and digits only |
 
-**Where state is written.** Only `state.save()` in `src/state.ts` (write to a temp file, then
-rename), always called inside the `inOrder` queue in `src/core.ts` (I2). `state.backup()` copies
-the file at 6:55. Read-only commands (`!leaderboard`, `!me`, `!today`, …) load it outside the
+**Where state is written.** Only `state.save()` in `src/state.ts`, always called inside the
+`inOrder` queue in `src/core.ts` (I2). It writes SQLite in one transaction, then copies the state to
+`state.json`; `STORAGE_BACKEND=json` makes the JSON file the source of truth instead
+([ADR 0006](adr/0006-keep-state-in-sqlite.md)). `state.backup()` saves a dated JSON copy at 6:55. Read-only commands (`!leaderboard`, `!me`, `!today`, …) load it outside the
 queue, which is safe because saves are atomic.
+
+**How a message is handled.** `handleMessage` runs `decide()` inside the `inOrder` queue. If the AI is
+needed, `decide()` returns the question, `core.ts` asks it **outside** the queue, and `decide()` runs again
+on freshly loaded state, so a game that was won, closed or replaced meanwhile can't be won twice. Exact
+answers never wait for the AI. Messages that needed it finish in the order they arrived. WhatsApp's short
+message ID is kept in `processed_messages` for 7 days, so a message delivered twice is handled once.
 
 The open violations of I1 and I4 are listed under "Known violations" in AGENTS.md.
 
@@ -114,7 +129,8 @@ src/
   application/     use cases (newPuzzle, handleMessage, hint, reveal, the three extra games,
                    leaderboards, messages), the inOrder queue, SCHEDULE, and the port interfaces
   ai/              prompts and Claude calls, implementing the AI ports
-  infrastructure/  state.json store, Google Sheets, WhatsApp transport, cron, .env config
+  infrastructure/  state.json store, Google Sheets, scheduler, .env config
+  transport/       the WhatsApp adapter and its interface
   bot.ts           entry point: builds the ports and starts the bot
   sim.ts           entry point: builds the ports and starts the terminal simulator
 ```
@@ -123,10 +139,11 @@ src/
 |---|---|
 | `types.ts` (`game.ts` is now `domain/matching.ts`) | `domain/` |
 | scoring, streak and badge rules, point constants | done: `domain/scoring.ts`, `domain/streaks.ts`, `domain/calendar.ts` |
-| use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
+| use cases, messages, `SCHEDULE`, `inOrder` in `core.ts`, `decide.ts`, `answers.ts`, `replies.ts`, `players.ts`, `format.ts`, `schedule.ts` | `application/` |
 | `ai.ts` | `ai/` |
 | `state.ts`, `sheet.ts`, `config.ts` | `infrastructure/` |
-| WhatsApp client, cron, health check in `bot.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
+| WhatsApp client | done: `transport/`, behind the `TransportAdapter` interface |
+| health check in `bot.ts`, `scheduler.ts`, `db.ts` | `infrastructure/`; `bot.ts` keeps only the wiring |
 
 ### Ports
 

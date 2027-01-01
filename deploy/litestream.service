@@ -1,0 +1,22 @@
+# Install (as root), after installing Litestream 0.5+ and the sqlite3 command:
+#   1. Create /etc/litestream.env with these four lines, then: chmod 600 /etc/litestream.env
+#        LITESTREAM_BUCKET=your-private-bucket
+#        LITESTREAM_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com
+#        AWS_ACCESS_KEY_ID=...
+#        AWS_SECRET_ACCESS_KEY=...
+#   2. cp deploy/litestream.service /etc/systemd/system/
+#   3. systemctl daemon-reload && systemctl enable --now litestream
+#   4. journalctl -u litestream -n 20
+[Unit]
+Description=Litestream replication for scripture-challenge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/litestream.env
+ExecStart=/usr/bin/litestream replicate -config /root/scripture-challenge/deploy/litestream.yml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,6 @@
 // Shared by the game (core.ts, answers.ts) and the read-only replies (replies.ts)
 import { formatRef, makeAcronym } from "./domain/matching";
-import type { RiddleGame } from "./state";
+import type { RiddleGame, WordSearch } from "./state";
 import type { Scripture } from "./types";
 
 // A message that @mentions people: bot.ts passes `mentions` to WhatsApp so the tags ping
@@ -57,3 +57,41 @@ export const riddleAnswer = (r: RiddleGame) => (r.answers[0] ?? "").replace(/^./
 
 export const pick = <T>(items: readonly T[]): T | undefined =>
   items[Math.floor(Math.random() * items.length)];
+
+// ---------- Word Search board ----------
+// Nothing can be bold or crossed out inside a monospace block, so found words show in lower case.
+// `reveal` marks every word, for the closing post.
+const isFound = (g: WordSearch, word: string) => g.found.some(f => f.word === word);
+
+export function wordGrid(g: WordSearch, reveal = false): string {
+  const marked = new Set(
+    g.words.filter(w => reveal || isFound(g, w.word)).flatMap(w => w.cells.map(([r, c]) => `${r},${c}`))
+  );
+  const rows = g.grid.map((row, r) =>
+    [...row].map((ch, c) => (marked.has(`${r},${c}`) ? ch.toLowerCase() : ch)).join(" ")
+  );
+  return "```" + rows.join("\n") + "```";
+}
+
+// One line per word, longest first, and within a length the found words first. Unfound words of
+// one length look the same ("▫️ 5 letters"), so their place gives nothing away (sorting them A to Z
+// around a found word would hint at their first letters):
+//   ✅ ~SHEPHERD~ · Ama
+//   ▫️ 5 letters
+export function wordList(g: WordSearch, reveal = false): string {
+  const found = (w: string) => (isFound(g, w) ? 0 : 1);
+  return [...g.words]
+    .sort(
+      (a, b) => b.word.length - a.word.length || found(a.word) - found(b.word) || a.word.localeCompare(b.word)
+    )
+    .map(({ word }) => {
+      const f = g.found.find(x => x.word === word);
+      if (f) return `✅ ~${word}~ · ${f.name}`;
+      return reveal ? `🔸 *${word}*` : `▫️ ${word.length} letters`;
+    })
+    .join("\n");
+}
+
+// "🔎 *Word Search* · 📖 Psalm 23" and the theme in italics
+export const wordSearchTitle = (g: WordSearch) =>
+  `🔎 *Word Search*${g.reference ? ` · 📖 ${g.reference}` : ""}\n_${g.theme}_`;
