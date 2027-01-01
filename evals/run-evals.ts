@@ -7,6 +7,7 @@ import { z } from "zod";
 import { evaluateRow, readRows, type Row } from "../scripts/evaluate-candidates";
 import { firstWordHint, hintProblem } from "../src/domain/hint-check";
 import { BOOKS } from "../src/types";
+import { QA_GOLDEN, readQaGolden, scoreQa, summarizeQa, type QaResult } from "./qa-evals";
 
 export const GOLDEN = path.join("evals", "golden.jsonl");
 const AT_ONCE = 4;
@@ -134,9 +135,11 @@ async function main(): Promise<boolean> {
     throw new Error("The golden eval requires ANTHROPIC_API_KEY in the process environment");
   process.env.DOTENV_CONFIG_PATH = "/dev/null";
   process.env.AI_JUDGING = "on";
-  process.env.MAX_DAILY_AI_CALLS = "1000000"; // the cap is for the live bot
+  process.env.MAX_DAILY_AI_CALLS = "1000000"; // the caps are for the live bot
+  process.env.MAX_DAILY_QA_CALLS = "1000000";
   delete process.env.BETTER_STACK_SOURCE_TOKEN;
   const { guesses, hints } = readGolden(fs.readFileSync(GOLDEN, "utf8"));
+  const questions = readQaGolden(fs.readFileSync(QA_GOLDEN, "utf8"));
   const ai = await import("../src/ai");
   const { logger } = await import("../src/logger");
   const usage: Usage = { latencies: [], cost: 0, apiErrors: 0 };
@@ -171,6 +174,19 @@ async function main(): Promise<boolean> {
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
 
+  // !ask: the real prompt, then every check in src/qa.ts, against the bundled BSB
+  const { answer } = await import("../src/qa");
+  const bible = (await import("../src/bsb")).loadBsb();
+  if (!bible) throw new Error("The bundled BSB didn't load (assets/bible/bsb.json.gz)");
+  const qaJobs = questions.map(row => () => scoreQa(row, (q, open) => answer(q, undefined, open, bible)));
+  const qaResults: QaResult[] = [];
+  const qaWorker = async () => {
+    for (let job = qaJobs.shift(); job && usage.apiErrors < MAX_API_ERRORS; job = qaJobs.shift())
+      qaResults.push(await job());
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, qaWorker));
+  const qa = summarizeQa(qaResults, questions.length);
+
   const s = summarize(results, total, usage);
   const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
   console.log(`Prompt version ${ai.PROMPT_VERSION}`);
@@ -184,13 +200,18 @@ async function main(): Promise<boolean> {
     "p95 latency": `${s.p95Ms} ms`,
     "Total cost": `$${s.cost.toFixed(4)}`,
     "API errors": s.apiErrors,
+    "!ask cases scored": `${qa.scored} of ${qa.total}`,
+    "!ask accuracy": percent(qa.accuracy),
+    "!ask leaks": qa.leaks,
   });
-  for (const r of results.filter(({ problem }) => problem).sort((a, b) => a.id.localeCompare(b.id)))
-    console.log(`  ${r.id}: ${r.problem}`);
+  const failed = [...results, ...qaResults].filter(({ problem }) => problem);
+  for (const r of failed.sort((a, b) => a.id.localeCompare(b.id))) console.log(`  ${r.id}: ${r.problem}`);
   if (reasons.size) console.log(`  API errors: ${[...reasons].join(", ")}`);
-  if (s.scored < s.total) console.log("  Stopped early after too many API errors, so this isn't a score");
-  console.log(s.passed ? "PASS" : "FAIL");
-  return s.passed;
+  if (s.scored < s.total || qa.scored < qa.total)
+    console.log("  Stopped early after too many API errors, so this isn't a score");
+  const passed = s.passed && qa.passed;
+  console.log(passed ? "PASS" : "FAIL");
+  return passed;
 }
 
 if (process.argv[1] && path.basename(process.argv[1]) === "run-evals.ts") {

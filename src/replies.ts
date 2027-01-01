@@ -1,6 +1,7 @@
 // The read-only replies: !today, leaderboards, !me, !streak, !schedule, !help and the reminders.
 // Nothing here writes state.json, so none of it needs the inOrder queue.
 import { optionalEnv } from "./config";
+import { qaEnabled } from "./qa-limits";
 import { dayKey } from "./domain/calendar";
 import {
   ANSWER_POINTS,
@@ -280,6 +281,7 @@ const COMMANDS = () => [
   "- *!week*: this week's standings",
   "- *!me*: your points, streak and badges",
   "- *!streak*: your current streak",
+  ...(qaEnabled() ? ["- *!ask* _question_: ask me a Bible question"] : []),
   "- *!commands*: just this list",
   "- *!help*: rules, points and commands",
 ];
@@ -319,6 +321,6 @@ export function help(): string {
     "",
     "🔥 Solve days in a row to build a streak and earn badges.",
     "",
-    `📋 !today ·${hasWordSearch() ? " !words ·" : ""} !schedule · !leaderboard · !week · !me · !streak · !commands`,
+    `📋 !today ·${hasWordSearch() ? " !words ·" : ""} !schedule · !leaderboard · !week · !me · !streak ·${qaEnabled() ? " !ask ·" : ""} !commands`,
   ].join("\n");
 }

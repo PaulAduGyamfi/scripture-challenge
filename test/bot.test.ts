@@ -18,6 +18,10 @@ const wa = vi.hoisted(() => ({
   initialize: vi.fn(),
   handleMessage: vi.fn(),
   newPuzzle: vi.fn(),
+  ask: vi.fn(),
+  qa: false,
+  gameOpen: false,
+  info: undefined as unknown,
   schedulerStart: vi.fn(),
   scheduler: undefined as import("../src/scheduler").Options | undefined,
 }));
@@ -29,6 +33,9 @@ vi.mock("whatsapp-web.js", () => ({
     }
     on(event: string, listener: () => void) {
       wa.on.set(event, listener);
+    }
+    get info() {
+      return wa.info;
     }
     sendMessage = wa.sendMessage;
     sendReaction = wa.sendReaction;
@@ -53,6 +60,10 @@ vi.mock("../src/core", async () => ({
   words: () => "Words grid",
   handleMessage: wa.handleMessage,
   newPuzzle: wa.newPuzzle,
+  ask: wa.ask,
+  qaEnabled: () => wa.qa,
+  anyGameOpen: () => wa.gameOpen,
+  ANSWER_MARK: "(BSB)*",
 }));
 
 const exit = vi.fn();
@@ -71,6 +82,8 @@ beforeEach(async () => {
   wa.on.clear();
   wa.signals.clear();
   wa.env = { GROUP_ID: GROUP, ADMIN_ID: ADMIN };
+  wa.qa = false;
+  wa.info = { wid: { _serialized: "999@c.us" } };
   wa.initialize.mockResolvedValue(undefined);
   wa.destroy.mockResolvedValue(undefined);
   wa.getState.mockResolvedValue("CONNECTED");
@@ -370,5 +383,83 @@ describe("connection", () => {
     expect(exit).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
     expect(exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+});
+
+describe("Bible questions", () => {
+  const answerText = "Jesus wept.\n\n📖 *John 11:35 (BSB)* Jesus wept.";
+  const quoting = (body: string, fromMe = true) => ({
+    hasQuotedMsg: true,
+    getQuotedMessage: async () => ({ fromMe, body }),
+  });
+
+  beforeEach(() => {
+    wa.qa = true;
+    wa.gameOpen = false;
+    wa.ask.mockResolvedValue("an answer");
+  });
+
+  it.each([
+    ["!ask why did Jesus weep?", {}, "why did Jesus weep?"],
+    ["!ASK", {}, ""],
+    ["@999 why did Jesus weep?", { mentionedIds: ["999@c.us"] }, "why did Jesus weep?"],
+  ])("answers %j", async (body, more, question) => {
+    receive(body, more);
+    await settle();
+    expect(wa.ask).toHaveBeenCalledExactlyOnceWith(AMA, question, undefined);
+    expect(wa.handleMessage).not.toHaveBeenCalled();
+    expect(wa.sendMessage).toHaveBeenCalledExactlyOnceWith(GROUP, "@2 an answer", expect.anything());
+  });
+
+  it("carries a reply to an answer on, with the answer as context", async () => {
+    receive("what about Mark 16?", quoting(answerText));
+    await settle();
+    expect(wa.ask).toHaveBeenCalledExactlyOnceWith(AMA, "what about Mark 16?", answerText);
+  });
+
+  it.each([
+    ["a reply to the puzzle post", quoting("☀️ Today's verse: *TLIMS*")],
+    ["a reply to someone else's message", quoting(answerText, false)],
+    ["a mention of someone else", { mentionedIds: ["5@c.us"] }],
+    ["an !asking lookalike", {}],
+  ])("treats %s as a guess", async (_, more) => {
+    receive(_ === "an !asking lookalike" ? "!asking" : "John 3:16", more);
+    await settle();
+    expect(wa.ask).not.toHaveBeenCalled();
+    expect(wa.handleMessage).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an @mention", "@999 John 3:16", { mentionedIds: ["999@c.us"] }],
+    ["a reply to an answer", "Psalm 23:1", quoting(answerText)],
+  ])("scores %s as a guess while a game is open", async (_, body, more) => {
+    wa.gameOpen = true;
+    receive(body, more);
+    await settle();
+    expect(wa.ask).not.toHaveBeenCalled();
+    expect(wa.handleMessage).toHaveBeenCalledOnce();
+  });
+
+  it("still answers !ask while a game is open", async () => {
+    wa.gameOpen = true;
+    receive("!ask why did Jesus weep?");
+    await settle();
+    expect(wa.ask).toHaveBeenCalledExactlyOnceWith(AMA, "why did Jesus weep?", undefined);
+    expect(wa.handleMessage).not.toHaveBeenCalled();
+  });
+
+  it("stays silent when the limit has already been explained", async () => {
+    wa.ask.mockResolvedValue(null);
+    receive("!ask again?");
+    await settle();
+    expect(wa.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("is off unless QA_ENABLED: !ask goes to the game like any message", async () => {
+    wa.qa = false;
+    receive("!ask why did Jesus weep?");
+    await settle();
+    expect(wa.ask).not.toHaveBeenCalled();
+    expect(wa.handleMessage).toHaveBeenCalledOnce();
   });
 });

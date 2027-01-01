@@ -171,6 +171,16 @@ describe("help and commands", () => {
     expect(core.help()).toContain("📋 !today · !words · !schedule");
     vi.unstubAllEnvs();
   });
+
+  it("lists !ask only while QA_ENABLED is on", () => {
+    vi.stubEnv("QA_ENABLED", "");
+    expect(core.commands()).not.toContain("!ask");
+    expect(core.help()).not.toContain("!ask");
+    vi.stubEnv("QA_ENABLED", "true");
+    expect(core.commands()).toContain("- *!ask* _question_: ask me a Bible question");
+    expect(core.help()).toContain("!streak · !ask · !commands");
+    vi.unstubAllEnvs();
+  });
 });
 
 describe("big leaderboards", () => {

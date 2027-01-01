@@ -39,6 +39,15 @@ export function createPuppeteerTransport(): TransportAdapter {
     get ref() {
       return messageId(msg);
     },
+    get mentionsMe() {
+      const me = idPart(client.info?.wid);
+      return Boolean(me) && (msg.mentionedIds ?? []).some(id => idPart(id) === me);
+    },
+    quotedFromMe: async () => {
+      if (!msg.hasQuotedMsg) return undefined;
+      const quoted = await msg.getQuotedMessage();
+      return quoted?.fromMe ? quoted.body : undefined;
+    },
     showTyping: async () => {
       await (await msg.getChat()).sendStateTyping();
     },
