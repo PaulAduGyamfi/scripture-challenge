@@ -4,7 +4,7 @@ import { answerQuestion } from "./ai";
 import { loadBsb } from "./bsb";
 import { citation, parseCitation, verseText, type Bible, type VerseRef } from "./domain/bible";
 import { dayKey } from "./domain/calendar";
-import { proseProblem, spoils, type OpenGames } from "./domain/qa-check";
+import { asksByReference, proseProblem, spoils, type OpenGames } from "./domain/qa-check";
 import { hashSender, logger } from "./logger";
 import { allowAsker, firstTurnedAwayToday, qaCallsLeft, QUESTIONS_PER_HOUR } from "./qa-limits";
 import * as state from "./state";
@@ -57,6 +57,7 @@ export async function answer(
   open: OpenGames,
   bible: Bible
 ): Promise<{ outcome: Outcome; text: string; attempts: number }> {
+  if (asksByReference(open, question)) return { outcome: "spoiler", text: FALLBACK, attempts: 0 };
   let problem: string | undefined;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const draft = await answerQuestion(question, quoted, problem);
@@ -77,7 +78,8 @@ export async function answer(
       .slice(0, MAX_REFS);
     const cited = verses.map(v => v.ref);
     // The same reply as any other fallback, so it can't be used to check a guess at an open game
-    if (spoils(open, draft.answer, cited)) return { outcome: "spoiler", text: FALLBACK, attempts: attempt };
+    const posted = [draft.answer, ...verses.map(v => v.text)].join("\n");
+    if (spoils(open, posted, cited)) return { outcome: "spoiler", text: FALLBACK, attempts: attempt };
     problem =
       proseProblem(draft.answer, cited) ??
       (verses.length === 0

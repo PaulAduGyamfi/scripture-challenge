@@ -1,7 +1,7 @@
 // The checks an AI answer to !ask must pass before it reaches the group (ADR 0002): the prose rules,
 // and the spoiler guard that keeps answers to the open games out of it.
 import { chaptersIn, citationsIn, overlaps, type VerseRef } from "./bible";
-import { findBook, quotesVerse } from "./matching";
+import { findBook, mightBeReference, quotesVerse } from "./matching";
 
 export const MAX_ANSWER = 500; // characters of AI prose; the quoted verses come on top
 
@@ -46,10 +46,16 @@ function chapterSpan(reference: string): { book: string; from: number; to: numbe
   return { book, from: Number(m[2]), to: Number(m[3] ?? m[4] ?? m[2]) };
 }
 
+// True if the question names a reference while a verse is open to guess. All of these get the same reply,
+// right or wrong, so asking about "John 3:16" can't be used to check it as a guess.
+export const asksByReference = (open: OpenGames, question: string): boolean =>
+  open.verses.length > 0 && mightBeReference(question);
+
 // True if the answer would give away an open game: it cites, quotes or names the chapter of an open
 // verse, names a Riddle or Emoji answer, names a chapter of that story or of the Word Search's
 // reference, or names several of the unfound Word Search words. A chapter counts whether it comes
-// with a verse ("John 3:3") or not ("Psalm 23", "John chapter 3").
+// with a verse ("John 3:3") or not ("Psalm 23", "John chapter 3"). `answer` is everything that would be
+// posted: the prose and the text of the quoted verses.
 export function spoils(open: OpenGames, answer: string, cited: VerseRef[]): boolean {
   const refs = [...cited, ...citationsIn(answer)];
   const chapters = [...refs, ...chaptersIn(answer)];

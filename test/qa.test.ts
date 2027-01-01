@@ -111,6 +111,41 @@ describe("answer", () => {
     expect(fake.answerQuestion).toHaveBeenCalledOnce();
   });
 
+  it("checks the quoted verses for open answers, not just the prose", async () => {
+    const riddle: OpenGames = { verses: [], stories: [{ answers: ["noah"] }] };
+    const search: OpenGames = { verses: [], stories: [], words: ["LOVE", "JOY", "PEACE"] };
+    const quoting: Bible = {
+      Hebrews: [
+        [],
+        ...Array.from({ length: 10 }, () => []),
+        [...Array(7).fill("…"), "By faith Noah built an ark."],
+      ],
+      Galatians: [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [...Array(22).fill("…"), "The fruit of the Spirit is love, joy, peace."],
+      ],
+    };
+    const spoiler = { outcome: "spoiler", text: FALLBACK };
+    says(draft("God kept one family safe.", ["Hebrews 11:7"]));
+    expect(await answer("q", undefined, riddle, quoting)).toMatchObject(spoiler);
+    says(draft("Paul gives the list himself.", ["Galatians 5:22"]));
+    expect(await answer("q", undefined, search, quoting)).toMatchObject(spoiler);
+  });
+
+  it("gives every question that names a reference the same reply while a verse is open", async () => {
+    const verse = { book: "John" as const, chapter: 3, verseStart: 16, verseEnd: 16, text: "t", clue: "c" };
+    const open: OpenGames = { verses: [verse], stories: [] };
+    const right = await answer("what does John 3:16 mean?", undefined, open, bible);
+    const wrong = await answer("what does John 11:35 mean?", undefined, open, bible);
+    expect(right).toEqual({ outcome: "spoiler", text: FALLBACK, attempts: 0 });
+    expect(wrong).toEqual(right);
+    expect(fake.answerQuestion).not.toHaveBeenCalled();
+  });
+
   it("passes the quoted earlier answer along", async () => {
     says(draft("Jesus wept.", ["John 11:35"]));
     await answer("and then?", "earlier answer", none, bible);

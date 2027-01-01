@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { VerseRef } from "../src/domain/bible";
 import { chaptersIn } from "../src/domain/bible";
-import { MAX_ANSWER, proseProblem, spoils, type OpenGames } from "../src/domain/qa-check";
+import { asksByReference, MAX_ANSWER, proseProblem, spoils, type OpenGames } from "../src/domain/qa-check";
 
 const ref = (
   book: VerseRef["book"],
@@ -110,6 +110,27 @@ describe("spoils", () => {
 
   it("blocks nothing when no game is open", () => {
     expect(spoils(none, "Noah built the ark, for God so loved the world.", [ref("John", 3, 16)])).toBe(false);
+  });
+});
+
+describe("asksByReference", () => {
+  const verse = { ...ref("John", 3, 16), text: "For God so loved the world", clue: "c" };
+  const open: OpenGames = { verses: [verse], stories: [] };
+
+  it.each([
+    "what does John 3:16 mean?",
+    "what does Romans 5:8 mean?",
+    "explain jn 3 16",
+    "what is psalm 23 about",
+    "john three sixteen meaning",
+  ])("catches %j while a verse is open, right or wrong", question => {
+    expect(asksByReference(open, question)).toBe(true);
+  });
+
+  it("lets other questions through, and every question once no verse is open", () => {
+    expect(asksByReference(open, "why did Jesus weep?")).toBe(false);
+    expect(asksByReference(open, "who were the twelve disciples?")).toBe(false);
+    expect(asksByReference({ verses: [], stories: [] }, "what does John 3:16 mean?")).toBe(false);
   });
 });
 
