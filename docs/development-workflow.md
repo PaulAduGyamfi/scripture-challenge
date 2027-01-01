@@ -12,7 +12,7 @@ How a change gets from an idea to the live bot. The rules agents follow while do
 | 3 | **Human approval** | Maintainer | The maintainer has approved the plan and answered any open decisions. No edits before this |
 | 4 | **Implementation on a branch** | Agent | The change is on a branch named as in §2, and the diff is limited to the task (working rule 2) |
 | 5 | **Tests** | Agent | Every behaviour change has a test that fails without it (AGENTS.md Testing 1); `npm run typecheck`, `npm test` and `npm run build` pass and the output is in the PR (working rule 4) |
-| 6 | **Evals** (AI changes only) | Agent | Any change to `src/ai.ts` or a prompt has an eval run with results in the PR (Testing 2). Evals don't exist yet: until they do, say so in the PR |
+| 6 | **Evals** (AI changes only) | Agent | Any change to `src/ai.ts` or a prompt has an eval run with results in the PR (Testing 2). Use `npm run eval:golden`, which calls Claude and costs money |
 | 7 | **CI** | GitHub Actions | All six check jobs are green on the PR: `install`, then `typecheck`, `lint`, `format`, `test` and `build` in parallel. `test` uploads a `coverage-summary` artifact |
 | 8 | **Review** | Maintainer (the AI review is advisory, §8) | The diff has been read against the AGENTS.md review checklist (C1–C6), the PR description is complete (§4), and every invariant it touches is cited |
 | 9 | **Merge** | Maintainer | Merged to `main` with a merge commit. Merging doesn't deploy |

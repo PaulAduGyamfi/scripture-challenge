@@ -4,7 +4,7 @@ import * as core from "./core";
 let fakeMinutes = 0; // "/wait 20" pretends 20 minutes have passed, to test speed points
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 console.log(
-  "Commands: /new /wait 20 /hint /reveal /review /closereview /riddle /closeriddle /emoji /closeemoji /board /week /me Name /streak Name /today /schedule /commands /help, or  Name: message"
+  "Commands: /new /wait 20 /hint /reveal /review /closereview /wordsearch /closewordsearch /words /riddle /closeriddle /emoji /closeemoji /board /week /me Name /streak Name /today /schedule /commands /help, or  Name: message"
 );
 
 rl.on("line", async (line: string) => {
@@ -21,6 +21,9 @@ rl.on("line", async (line: string) => {
     else if (cmd === "/reveal") out = await core.reveal();
     else if (cmd === "/review") out = (await core.newReview()) ?? "(not enough old verses for a review yet)";
     else if (cmd === "/closereview") out = await core.closeReview();
+    else if (cmd === "/wordsearch") out = (await core.newWordSearch()) ?? "(no WordSearch tab set up)";
+    else if (cmd === "/closewordsearch") out = await core.closeWordSearch();
+    else if (cmd === "/words") out = core.words();
     else if (cmd === "/riddle") out = (await core.newRiddle()) ?? "(no Riddles tab set up)";
     else if (cmd === "/closeriddle") out = await core.closeRiddle();
     else if (cmd === "/emoji") out = (await core.newEmojiGame()) ?? "(no Stories tab set up)";

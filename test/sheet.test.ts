@@ -139,6 +139,31 @@ describe("loadRiddles", () => {
     expect(console.warn).toHaveBeenCalledOnce();
   });
 
+  it("keeps an answer that is a list of names whole", async () => {
+    vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/riddles.csv");
+    const rows = [
+      '"Shadrach, Meshach and Abednego"',
+      '"Simon, a tanner"',
+      '"James and John, the sons of Zebedee"',
+      '"Shadrach, Meshach, and Abednego"',
+      // Alternatives, not a list
+      '"Aaron, Moses and Aaron"',
+      '"The two spies, Joshua and Caleb"',
+      '"The sons of thunder, James and John"',
+    ];
+    vi.stubGlobal("fetch", respond(["Riddle,Answers", ...rows.map((r, i) => `Riddle ${i},${r}`)].join("\n")));
+    const { loadRiddles } = await freshSheet();
+    expect((await loadRiddles()).map(r => r.answers)).toEqual([
+      ["Shadrach, Meshach and Abednego"],
+      ["Simon", "a tanner"],
+      ["James and John", "the sons of Zebedee"],
+      ["Shadrach, Meshach, and Abednego"],
+      ["Aaron", "Moses and Aaron"],
+      ["The two spies", "Joshua and Caleb"],
+      ["The sons of thunder", "James and John"],
+    ]);
+  });
+
   it("returns nothing when there's no Riddles tab", async () => {
     vi.stubEnv("RIDDLES_CSV_URL", "");
     const { loadRiddles } = await freshSheet();
@@ -152,5 +177,66 @@ describe("loadRiddles", () => {
     await loadRiddles();
     vi.stubGlobal("fetch", respond("", 503));
     expect(await loadRiddles()).toHaveLength(2);
+  });
+});
+
+it("reads optional semicolon-separated evidence from either game", async () => {
+  vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/r");
+  vi.stubEnv("STORIES_CSV_URL", "https://example.test/s");
+  const sheet = await freshSheet();
+  for (const [column, load] of [
+    ["Riddle", sheet.loadRiddles],
+    ["Story", sheet.loadStories],
+  ] as const) {
+    vi.stubGlobal(
+      "fetch",
+      respond(column + ",Answers,Evidence\nFlood,Noah, built the ark ; gathered animals ;;")
+    );
+    expect(await load()).toMatchObject([
+      { answers: ["Noah"], evidence: ["built the ark", "gathered animals"] },
+    ]);
+  }
+});
+
+describe("loadWordSearches", () => {
+  const TAB = [
+    "Theme,Reference,Words",
+    '"The Lord is my shepherd",Psalm 23,"Shepherd, green pastures, waters, cup, oil"',
+    'David and Goliath,,"David, Goliath, sling, stones, Holy Spirit, giant, I"', // "I" is too short
+    'Too few,,"one, two, three"', // skipped: under 4 words
+    ',Psalm 1,"tree, river, fruit, leaf"', // skipped: no theme
+  ].join("\n");
+
+  it("reads the WordSearch tab, turning each word into grid letters", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    vi.stubGlobal("fetch", respond(TAB));
+    const { loadWordSearches } = await freshSheet();
+    expect(await loadWordSearches()).toEqual([
+      {
+        theme: "The Lord is my shepherd",
+        reference: "Psalm 23",
+        words: ["SHEPHERD", "WATERS", "CUP", "OIL"], // GREENPASTURES is too long for the grid
+      },
+      {
+        theme: "David and Goliath",
+        reference: undefined,
+        words: ["DAVID", "GOLIATH", "SLING", "STONES", "HOLYSPIRIT", "GIANT"],
+      },
+    ]);
+  });
+
+  it("returns nothing when there's no WordSearch tab", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "");
+    const { loadWordSearches } = await freshSheet();
+    expect(await loadWordSearches()).toEqual([]);
+  });
+
+  it("keeps the last good copy when the tab can't be downloaded", async () => {
+    vi.stubEnv("WORDSEARCH_CSV_URL", "https://example.test/wordsearch.csv");
+    vi.stubGlobal("fetch", respond(TAB));
+    const { loadWordSearches } = await freshSheet();
+    const first = await loadWordSearches();
+    vi.stubGlobal("fetch", respond("", 500));
+    expect(await loadWordSearches()).toEqual(first);
   });
 });

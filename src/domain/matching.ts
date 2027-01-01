@@ -1,3 +1,5 @@
+import { isAnswerAttempt } from "./answer-intent";
+import { canonical, joinWords, keyWords, type Passage, countsFit } from "./words";
 import { BOOKS, type Book, type Guess, type Scripture } from "../types";
 
 const ALIASES: Record<string, Book> = {
@@ -118,24 +120,33 @@ const numberBooks = (text: string): string =>
 
 // The book name just before a chapter number, trying 3 words, then 2, then 1,
 // so "song of solomon" and "1 john" win over "solomon" and "john"
-function bookBefore(text: string): Book | null {
+function bookBefore(text: string): { book: Book; start: number } | null {
   const before = text.replace(/\b(chapter|chap|ch)\.?\s*$/, "");
   for (let n = 3; n >= 1; n--) {
     const name = before.match(new RegExp(`(?:[1-3]\\s*)?[a-z]+(?:\\s+[a-z]+){${n - 1}}[\\s.]*$`))?.[0];
     const book = name ? findBook(name.replace(/[\s.]+$/, "")) : null;
-    if (book) return book;
+    if (name && book) return { book, start: before.length - name.length };
   }
   return null;
 }
 
 // Finds things like "John 3:16", "jn 3 16", "1 cor 13v4", "first john 4:8",
 // "Song of Solomon 2:1", "psalm 23 verse 1", "john chapter 3 vs 16"
-export function parseReference(message: string): Guess | null {
+export const parseReference = (message: string): Guess | null => splitReference(message)?.guess ?? null;
+
+// The reference, and what else the message says: "Mark 14:51 NKJV - the young man" -> "the young man"
+export function splitReference(message: string): { guess: Guess; rest: string } | null {
   const text = numberBooks(message);
   const chapterVerse = /(\d+)\s*(?::|\.|v(?:erse|s)?\.?|\s)\s*(\d+)/g;
   for (const m of text.matchAll(chapterVerse)) {
-    const book = bookBefore(text.slice(0, m.index));
-    if (book) return { book, chapter: Number(m[1]), verse: Number(m[2]) };
+    const found = bookBefore(text.slice(0, m.index));
+    if (!found) continue;
+    const before = text.slice(0, found.start);
+    const after = text
+      .slice(m.index + m[0].length)
+      .replace(/^(?:\s*[-–,]\s*\d+)*(?:\s*[a-z]{0,3}[kv]v\b)?/, "");
+    const rest = `${before} ${after}`.replace(/\(\s*\)/g, " ").replace(/^[\s,.:;–-]+|[\s,.:;–-]+$/g, "");
+    return { guess: { book: found.book, chapter: Number(m[1]), verse: Number(m[2]) }, rest };
   }
   return null;
 }
@@ -186,7 +197,7 @@ const words = (s: string): string[] =>
 
 // True if two words match, allowing one typo in words of `minLength`+ letters:
 // a wrong, missing or extra letter, or two neighbouring letters swapped ("golaith")
-function closeEnough(a: string, b: string, minLength = 4): boolean {
+export function closeEnough(a: string, b: string, minLength = 4): boolean {
   if (a === b) return true;
   if (Math.min(a.length, b.length) < minLength || Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) {
@@ -274,15 +285,43 @@ export function quotesVerse(message: string, text: string, run = 5): boolean {
 
 const SMALL_WORDS = new Set(["the", "a", "an", "and", "of", "in", "on", "to", "his", "her"]);
 
+// "He says don't forget me" is part of telling the story, not a "no" to the answer. Only trusted after the answer.
+const TOLD_NO =
+  /\b(he|she|they|says|saying) (?:do|does|did)(?:n['’]?t| not) (?!say|think|know|believe|agree|mean|guess|accept|count|fit|work)/gi;
+
 // Emoji Bible: true if the message names the story. Every important word of one answer must
 // appear ("goliath" or "david and goliath"), with extra chatter around it. Typos are only forgiven
 // in names of 6+ letters, because short Bible names are often one letter apart (abel/babel, dagon/dragon).
-export function namesStory(message: string, answers: string[]): boolean {
-  const plain = (t: string) => words(t.replace(/['’]s\b/gi, "")); // "noah's ark" -> noah, ark
+// With the story's passage, details from the same story can be added: "Joseph and the cupbearer and the baker".
+export function namesStory(message: string, answers: string[], passage: Passage | null = null): boolean {
+  const plain = (t: string) => words(joinWords(t).replace(/['’]s\b/gi, "")); // "noah's ark" -> noah, ark
+  const same = (s: string, w: string) =>
+    s === `${w}s` || w === `${s}s` || canonical(s) === canonical(w) || closeEnough(s, w, 6); // noahs = noah
   const said = plain(message);
+  if (passage && !countsFit(message, answers, passage)) return false; // "Rahab hiding 12 spies"
   return answers.some(answer => {
     const needed = plain(answer).filter(w => !SMALL_WORDS.has(w));
-    const same = (s: string, w: string) => s === `${w}s` || w === `${s}s` || closeEnough(s, w, 6); // noahs = noah
-    return needed.length > 0 && needed.every(w => said.some(s => same(s, w)));
+    if (!needed.length || !needed.every(w => said.some(s => same(s, w)))) return false;
+    if (!isAnswerAttempt(passage ? withoutToldNo(message, t => needed.some(w => same(t, w))) : message))
+      return false;
+    // Each side of a pair must contribute to the same listed answer, or tell more of its story.
+    const parts = message.split(/\band\b|&/i);
+    return (
+      parts.length === 1 ||
+      parts.every(part => plain(part).some(s => needed.some(w => same(s, w))) || tellsMore(part, passage))
+    );
   });
+}
+
+function withoutToldNo(message: string, isAnswer: (word: string) => boolean): string {
+  let end = 0;
+  for (const m of message.matchAll(/[a-z]+/gi)) if (isAnswer(m[0].toLowerCase())) end = m.index + m[0].length;
+  return message.slice(0, end) + message.slice(end).replace(TOLD_NO, "$1 ");
+}
+
+// Another detail of the same story, not another guess: every meaningful word must be in the passage, so
+// "the burning bush and the golden calf" is two guesses.
+function tellsMore(part: string, passage: Passage | null): boolean {
+  const key = keyWords(part);
+  return !!passage && key.length > 0 && key.every(w => passage.words.has(w));
 }

@@ -63,9 +63,9 @@ describe("Midday Review", () => {
     const reply = await core.handleMessage(AMA, "Ama", reviewRef(), TWO_PM + 4 * MIN);
     expect(reply?.kind).toBe("win");
     expect(textOf(reply)).toContain("@111 *won the Midday Review* in ⏱️ 4 min");
-    expect(textOf(reply)).toContain("Reference: *3 points*");
+    expect(textOf(reply)).toContain("Reference: *4 points*");
     expect(textOf(reply)).toContain("This morning's puzzle is still open");
-    expect(state.load().scores[AMA]).toMatchObject({ points: 3, wins: 0, streak: 0 });
+    expect(state.load().scores[AMA]).toMatchObject({ points: 4, wins: 0, streak: 0 });
     expect(state.load().review).toMatchObject({ closed: true, winner: { id: AMA } });
   });
 
@@ -162,13 +162,13 @@ describe("Emoji Bible", () => {
     expect(ai.makeEmoji).not.toHaveBeenCalled();
   });
 
-  it("gives the first person to name the story 2 points", async () => {
+  it("gives the first person to name the story 4 points", async () => {
     await postGame();
     const reply = await core.handleMessage(AMA, "Ama", "is it jonah??", SEVEN_PM + 3 * MIN);
     expect(reply).toMatchObject({ kind: "win", mentions: [AMA] });
     expect(textOf(reply)).toContain("@111 *got it* in ⏱️ 3 min!");
     expect(textOf(reply)).toContain("It's *Jonah and the big fish* (📖 Jonah 1-2)");
-    expect(state.load().scores[AMA]).toMatchObject({ points: 2, emojiWins: 1, wins: 0 });
+    expect(state.load().scores[AMA]).toMatchObject({ points: 4, emojiWins: 1, wins: 0 });
   });
 
   it("accepts any listed answer, with a typo", async () => {
@@ -211,26 +211,29 @@ describe("Emoji Bible", () => {
     expect(state.load().storiesUsed).toHaveLength(1);
   });
 
-  it("lets the AI accept the story named in other words", async () => {
+  it("keeps Emoji Bible open when only the AI accepts a paraphrase", async () => {
     await postGame();
-    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce("correct");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Jonah" });
     const reply = await core.handleMessage(
       AMA,
       "Ama",
       "the prophet in the belly of the fish!",
       SEVEN_PM + MIN
     );
-    expect(reply?.kind).toBe("win");
+    expect(reply).toBeNull();
     expect(ai.judgeStoryGuess).toHaveBeenCalledWith(
       "the prophet in the belly of the fish!",
       expect.objectContaining({ story: "Jonah and the big fish", emoji: "🐋🙏🌊" })
     );
-    expect(state.load().scores[AMA]?.points).toBe(2);
+    expect(state.load().scores[AMA]).toBeUndefined();
+    expect(state.load().emojiGame?.closed).toBe(false);
+    expect((await core.handleMessage(KOFI, "Kofi", "Jonah", SEVEN_PM + 2 * MIN))?.kind).toBe("win");
+    expect(state.load().scores[KOFI]?.points).toBe(4);
   });
 
   it("reacts 🤔 when the AI says it's a guess at a different story, and ignores chatter", async () => {
     await postGame();
-    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce("wrong");
+    vi.mocked(ai.judgeStoryGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
     expect(await core.handleMessage(KOFI, "Kofi", "noah and the flood", SEVEN_PM + MIN)).toEqual({
       kind: "react",
       emoji: "🤔",
@@ -301,17 +304,17 @@ describe("Bible Riddle", () => {
     const text = await postRiddle();
     expect(text).toContain("🧩 *Bible Riddle*");
     expect(text).toContain("I built a boat on dry land");
-    expect(text).toContain("*3 points*!\n⏳ Closes at 12 PM");
+    expect(text).toContain("*5 points*!\n⏳ Closes at 12 PM");
     expect(text?.toLowerCase()).not.toContain("noah");
   });
 
-  it("gives the first right answer 3 points", async () => {
+  it("gives the first right answer 5 points", async () => {
     await postRiddle();
     const reply = await core.handleMessage(AMA, "Ama", "Noah!", TEN_AM + 4 * MIN);
     expect(reply).toMatchObject({ kind: "win", mentions: [AMA] });
     expect(textOf(reply)).toContain("@111 *solved the riddle* in ⏱️ 4 min!");
     expect(textOf(reply)).toContain("It's *Noah* (📖 Genesis 6-9)");
-    expect(state.load().scores[AMA]).toMatchObject({ points: 3, riddleWins: 1, wins: 0 });
+    expect(state.load().scores[AMA]).toMatchObject({ points: 5, riddleWins: 1, wins: 0 });
     expect(state.load().riddle?.closed).toBe(true);
   });
 
@@ -326,17 +329,19 @@ describe("Bible Riddle", () => {
     expect(state.load().winner?.id).toBe(ESI);
   });
 
-  it("lets the AI accept the answer in other words, and 🤔 a different answer", async () => {
+  it("reacts to wrong guesses but keeps the riddle open after AI-only approval", async () => {
     await postRiddle();
-    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce("wrong");
+    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Moses" });
     expect(await core.handleMessage(KOFI, "Kofi", "moses", TEN_AM + MIN)).toEqual({
       kind: "react",
       emoji: "🤔",
     });
-    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce("correct");
-    expect((await core.handleMessage(AMA, "Ama", "the man who built the ark", TEN_AM + 2 * MIN))?.kind).toBe(
-      "win"
-    );
+    vi.mocked(ai.judgeRiddleGuess).mockResolvedValueOnce({ intent: "answer", candidate: "Noah" });
+    expect(await core.handleMessage(AMA, "Ama", "the man who built the ark", TEN_AM + 2 * MIN)).toBeNull();
+    expect(state.load().scores[AMA]).toBeUndefined();
+    expect(state.load().riddle?.closed).toBe(false);
+    expect((await core.handleMessage(KOFI, "Kofi", "Noah", TEN_AM + 3 * MIN))?.kind).toBe("win");
+    expect(state.load().scores[KOFI]?.points).toBe(5);
     expect(ai.judgeRiddleGuess).toHaveBeenCalledWith(
       "the man who built the ark",
       expect.objectContaining({ answers: ["noah"] })

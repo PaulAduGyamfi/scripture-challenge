@@ -93,6 +93,7 @@ export type AnswerType = "both" | "reference" | "decoded";
 // One row of the Stories tab, for the Emoji Bible game
 export interface Story {
   story: string; // "Jonah and the big fish", shown when solved
+  evidence?: string[];
   answers: string[]; // any one of these counts as correct: ["jonah"]
   reference?: string; // "Jonah 1-2"
   emoji?: string; // your own clue; empty means the AI makes one
@@ -101,6 +102,14 @@ export interface Story {
 // One row of the Riddles tab, for the Bible Riddle game
 export interface Riddle {
   riddle: string; // the riddle itself, posted at 10 AM
+  evidence?: string[];
   answers: string[]; // any one of these counts as correct: ["noah", "the ark"]
   reference?: string; // "Genesis 6-9", shown with the answer
+}
+
+// One row of the WordSearch tab, for the Word Search game
+export interface WordSearchSource {
+  theme: string; // "The Lord is my shepherd", shown under the title
+  reference?: string; // "Psalm 23"
+  words: string[]; // upper case, letters only: ["SHEPHERD", "GRACE"]
 }

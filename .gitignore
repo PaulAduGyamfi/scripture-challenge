@@ -5,5 +5,13 @@ state.json
 state.json.tmp
 .wwebjs_auth
 .wwebjs_cache
+.baileys_auth
 backups
 coverage
+
+# Real players' messages: never commit these
+evals/candidates.jsonl
+
+*.db
+*.db-wal
+*.db-shm
