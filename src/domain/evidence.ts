@@ -1,6 +1,6 @@
 import { answerPhrase, isAnswerAttempt } from "./answer-intent";
 import { isChatter } from "./chatter";
-import { describesAnswer } from "./describes";
+import { describesAnswer, saysWho } from "./describes";
 import { namesStory } from "./matching";
 import { answersRiddle } from "./riddle-matching";
 import {
@@ -261,6 +261,8 @@ export function verifyInterpretation(
   );
   const found =
     story && (puzzle.game === "emoji" || accepted || !namesSomeone) && !namesOthers(message, passage);
-  if (found || isClose(message, puzzle)) return "close";
+  // Right, with a detail the verses don't have: "Young man seized by Roman soldiers"
+  const saysAnswer = accepted && saysWho(message, puzzle.answers, passage);
+  if (found || saysAnswer || isClose(message, puzzle)) return "close";
   return accepted || supported ? "unverified" : "wrong";
 }

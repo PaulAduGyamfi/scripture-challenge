@@ -12,6 +12,24 @@ const SAME = [
   ["snake", "serpent"],
   ["boat", "ship"],
   ["tomb", "grave", "sepulchre"],
+  // Bible translations use different words for these
+  ["cloak", "mantle"],
+  ["staff", "rod"],
+  ["bronze", "brass", "brazen"],
+  ["curtain", "veil"],
+  ["lampstand", "candlestick"],
+  ["scepter", "sceptre"],
+  ["rooster", "cock"],
+  ["sandal", "shoe"],
+  ["cherubim", "cherub"],
+  ["medium", "witch"],
+  ["jailer", "jailor"],
+  ["magician", "sorcerer"],
+  ["paralytic", "paralyzed", "paralysed"],
+  ["unrighteous", "unjust"],
+  ["unforgiving", "unmerciful"],
+  ["slothful", "lazy"],
+  ["grateful", "thankful"],
   // The New Testament of the King James Version spells these differently
   ["noah", "noe"],
   ["elijah", "elias"],
@@ -49,7 +67,13 @@ const relatedTo = firsts(RELATED);
 export const canonical = (word: string): string =>
   sameAs.get(word) ?? sameAs.get(word.replace(/s$/, "")) ?? word;
 
-export const joinWords = (text: string): string => text.replace(/\bcup[ -]bearer/gi, "cupbearer");
+export const joinWords = (text: string): string =>
+  text
+    .replace(/\bcup[ -]bearer/gi, "cupbearer")
+    .replace(/\bax[e]?[ -]?head/gi, "axe head")
+    .replace(/\ben-dor\b/gi, "endor")
+    .replace(/\bmagi\b/gi, "wise men")
+    .replace(/\bborn (blind|lame|deaf)\b/gi, "$1 from birth");
 
 // Endings don't matter when checking a word against a passage: "dreaming" and "dreams" -> "dream",
 // "Midianites" -> "midian"

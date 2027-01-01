@@ -139,6 +139,24 @@ describe("loadRiddles", () => {
     expect(console.warn).toHaveBeenCalledOnce();
   });
 
+  it("keeps an answer that is a list of names whole, as well as its parts", async () => {
+    vi.stubEnv("RIDDLES_CSV_URL", "https://example.test/riddles.csv");
+    const rows = [
+      '"Shadrach, Meshach and Abednego"',
+      '"Simon, a tanner"',
+      '"James and John, the sons of Zebedee"',
+      '"Aaron, Moses and Aaron"', // alternatives, not a list
+    ];
+    vi.stubGlobal("fetch", respond(["Riddle,Answers", ...rows.map((r, i) => `Riddle ${i},${r}`)].join("\n")));
+    const { loadRiddles } = await freshSheet();
+    expect((await loadRiddles()).map(r => r.answers)).toEqual([
+      ["Shadrach, Meshach and Abednego", "Shadrach", "Meshach and Abednego"],
+      ["Simon", "a tanner"],
+      ["James and John", "the sons of Zebedee"],
+      ["Aaron", "Moses and Aaron"],
+    ]);
+  });
+
   it("returns nothing when there's no Riddles tab", async () => {
     vi.stubEnv("RIDDLES_CSV_URL", "");
     const { loadRiddles } = await freshSheet();

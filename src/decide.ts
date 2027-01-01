@@ -56,6 +56,8 @@ const judgingOn = () => process.env.AI_JUDGING?.trim().toLowerCase() !== "off";
 // The listed answer, or any true description of the same person or thing
 const solves = (text: string, { answers, reference }: RiddleGame) =>
   answersRiddle(text, answers) || describesAnswer(text, answers, passageOf(reference));
+const tellsVerse = (reference: string | undefined, { book, chapter, verse }: Guess): boolean =>
+  !!passageOf(reference)?.verses.some(v => v.book === book && v.chapter === chapter && v.verse === verse);
 const nothing: Decision = { reply: null };
 const react = (emoji: string): Decision => ({ reply: { kind: "react", emoji } });
 
@@ -130,6 +132,10 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
     if (g?.closed && ("riddle" in g ? solves(text, g) : namesStory(text, g.answers, passageOf(g.reference))))
       return g.winner ? react("👏") : nothing;
   }
+
+  // The riddle's own verse, but not who or what it's about. It would otherwise get 🤔 for the morning puzzle.
+  const verse = riddle && !riddle.closed ? (parsed ?? parseReference(text)) : null;
+  if (verse && tellsVerse(riddle?.reference, verse)) return react("👀");
 
   // A proposed identity also needs independent evidence from the original message
   const wordy = !guess && /[a-z]{3}/i.test(text);
