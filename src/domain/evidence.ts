@@ -1,5 +1,6 @@
 import { answerPhrase, isAnswerAttempt } from "./answer-intent";
 import { isChatter } from "./chatter";
+import { describesAnswer } from "./describes";
 import { namesStory } from "./matching";
 import { answersRiddle } from "./riddle-matching";
 import {
@@ -243,7 +244,10 @@ export function verifyInterpretation(
   if (!id) return "not_a_guess";
   const accepted =
     puzzle.answers.some(a => plain(a) === id) ||
-    (puzzle.game === "riddle" && answersRiddle(result.candidate, puzzle.answers)) ||
+    (puzzle.game === "riddle" &&
+      (answersRiddle(result.candidate, puzzle.answers) ||
+        // However the AI words it: "the youth who fled naked" for "The young man at the arrest"
+        describesAnswer(result.candidate, puzzle.answers, puzzle.passage))) ||
     (puzzle.game === "emoji" && namesStory(result.candidate, puzzle.answers));
   const supported = supportedDescription(message, puzzle.evidence ?? []);
   if (accepted && supported) return "verified";
@@ -251,7 +255,12 @@ export function verifyInterpretation(
   const story = passage && storyTold(message, result.passages, puzzle, passage, accepted);
   if (story && fitsPassage(message, puzzle, story, accepted)) return "verified";
   // The AI found the right story without knowing it, but the player's words don't prove it: no points, and no 🤔
-  const found = story && (puzzle.game === "emoji" || accepted) && !namesOthers(message, passage);
+  const namesSomeone = keyWords(answerPhrase(message)).some(
+    w =>
+      passage?.allNames.has(w) && !passage.names.has(w) && !puzzle.answers.some(a => keyWords(a).includes(w))
+  );
+  const found =
+    story && (puzzle.game === "emoji" || accepted || !namesSomeone) && !namesOthers(message, passage);
   if (found || isClose(message, puzzle)) return "close";
   return accepted || supported ? "unverified" : "wrong";
 }

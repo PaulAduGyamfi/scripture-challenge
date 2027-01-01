@@ -36,6 +36,9 @@ const RELATED = [
   ["bread", "loaf", "loaves"],
   ["sycamore", "sycomore"],
   ["forget", "forgot", "forgat"],
+  ["fled", "flee", "fleeing", "fugitive", "escape", "escaped"],
+  ["naked", "nude", "unclothed"],
+  ["spit", "spat"],
 ];
 const firsts = (groups: string[][]) =>
   new Map(groups.flatMap(([first = "", ...others]) => others.map(w => [w, first] as const)));
@@ -83,6 +86,7 @@ function split(text: string): string[] {
     .replace(/[’‘]/g, "'")
     // A well of water, unlike "well done"
     .replace(/(\b(?:the|a)|'s) well\b/g, "$1 waterwell")
+    .replace(/\b(?:ran|run|runs|running) (?:away|off)\b/g, "fled")
     .replace(/'s\b/g, "")
     .replace(/'/g, "")
     .replace(/(\d),(?=\d{3}\b)/g, "$1")

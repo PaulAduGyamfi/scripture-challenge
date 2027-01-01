@@ -165,3 +165,15 @@ at 0. That change came after the live run, and doesn't touch the prompt.
 
 - TODO(owner): after a week of games, compare 🤔, 👀 and wins from descriptions with the week before
 - TODO(owner): how players reacted, shared with permission
+
+## Later: answers without a name
+
+The first live day showed a gap. A riddle's answer was someone the Bible doesn't name, and right descriptions of
+them got 🤔. The check still needed the AI's wording to match the sheet's, and the tests had mostly assumed it would.
+Of 727 riddles, 253 only have answers of three or more words, so this wasn't about one riddle.
+
+`src/domain/describes.ts` now compares meaning instead, without the AI: the guess must be the same kind of person or
+thing ("young man"), and the rest of what it says must fit the riddle's own verses. For someone the Bible doesn't
+name, "an unknown man" is enough. The AI's wording is checked the same way, so it no longer has to copy the sheet.
+Known limits: a riddle with only chapters as its reference doesn't get this, and "the blind man" wins any riddle
+whose answer is a blind man.
