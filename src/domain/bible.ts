@@ -72,3 +72,28 @@ export function citationsIn(text: string): VerseRef[] {
   }
   return found;
 }
+
+// Every chapter a piece of text names, with or without a verse: "Psalm 23", "John chapter 3",
+// "Genesis 6:1". The book must start with a capital letter, so "is 3" isn't read as Isaiah 3.
+export function chaptersIn(text: string): { book: Book; chapter: number }[] {
+  // A lookahead from every word start, so "See 1 Samuel 17" tries "1 Samuel 17" as well as "See 1"
+  const pattern = /(?<![A-Za-z0-9])(?=((?:[1-3]\s)?[A-Za-z]+(?:\s[A-Za-z]+){0,3})\.?\s(\d{1,3})\b)/g;
+  const found: { book: Book; chapter: number }[] = [];
+  const seen = new Set<string>();
+  for (const m of text.matchAll(pattern)) {
+    const words = m[1]!.split(/\s/);
+    if (words.at(-1)!.toLowerCase() === "chapter") words.pop();
+    for (let n = Math.min(4, words.length); n >= 1; n--) {
+      const name = words.slice(-n).join(" ");
+      if (/^[1-3]$/.test(name) || !/^[A-Z]/.test(name.replace(/^[1-3]\s/, ""))) continue;
+      const book = findBook(name);
+      if (book) {
+        const key = `${book} ${m[2]}`;
+        if (!seen.has(key)) found.push({ book, chapter: Number(m[2]) });
+        seen.add(key);
+        break;
+      }
+    }
+  }
+  return found;
+}

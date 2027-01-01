@@ -260,11 +260,12 @@ async function onMessage(msg: IncomingMessage): Promise<void> {
 
 // The question in a message, or null when it isn't one. A reply to a puzzle or any other bot post is
 // still a guess: only a reply to an answer (it carries ANSWER_MARK) continues the conversation.
+// While a game is open, only !ask asks: an @mention or a reply is treated as a guess, so it's scored.
 async function questionIn(msg: IncomingMessage, body: string) {
   const command = body.match(/^!ask(?:\s+|$)([\s\S]*)$/i);
   const quotedText = await msg.quotedFromMe().catch(() => undefined);
   const quoted = quotedText?.includes(core.ANSWER_MARK) ? quotedText : undefined;
-  if (!command && !msg.mentionsMe && !quoted) return null;
+  if (!command && ((!msg.mentionsMe && !quoted) || core.anyGameOpen())) return null;
   // "@233…" tags aren't part of the question
   const text = (command ? command[1]! : body).replace(/@\d+/g, " ").trim();
   return { text, quoted };

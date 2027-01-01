@@ -20,6 +20,7 @@ const wa = vi.hoisted(() => ({
   newPuzzle: vi.fn(),
   ask: vi.fn(),
   qa: false,
+  gameOpen: false,
   info: undefined as unknown,
   schedulerStart: vi.fn(),
   scheduler: undefined as import("../src/scheduler").Options | undefined,
@@ -61,6 +62,7 @@ vi.mock("../src/core", async () => ({
   newPuzzle: wa.newPuzzle,
   ask: wa.ask,
   qaEnabled: () => wa.qa,
+  anyGameOpen: () => wa.gameOpen,
   ANSWER_MARK: "(BSB)*",
 }));
 
@@ -393,6 +395,7 @@ describe("Bible questions", () => {
 
   beforeEach(() => {
     wa.qa = true;
+    wa.gameOpen = false;
     wa.ask.mockResolvedValue("an answer");
   });
 
@@ -424,6 +427,25 @@ describe("Bible questions", () => {
     await settle();
     expect(wa.ask).not.toHaveBeenCalled();
     expect(wa.handleMessage).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an @mention", "@999 John 3:16", { mentionedIds: ["999@c.us"] }],
+    ["a reply to an answer", "Psalm 23:1", quoting(answerText)],
+  ])("scores %s as a guess while a game is open", async (_, body, more) => {
+    wa.gameOpen = true;
+    receive(body, more);
+    await settle();
+    expect(wa.ask).not.toHaveBeenCalled();
+    expect(wa.handleMessage).toHaveBeenCalledOnce();
+  });
+
+  it("still answers !ask while a game is open", async () => {
+    wa.gameOpen = true;
+    receive("!ask why did Jesus weep?");
+    await settle();
+    expect(wa.ask).toHaveBeenCalledExactlyOnceWith(AMA, "why did Jesus weep?", undefined);
+    expect(wa.handleMessage).not.toHaveBeenCalled();
   });
 
   it("stays silent when the limit has already been explained", async () => {

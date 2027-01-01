@@ -13,7 +13,7 @@ vi.mock("../src/config", () => ({ optionalEnv: (key: string) => fake.env[key] })
 import type { Bible } from "../src/domain/bible";
 import type { OpenGames } from "../src/domain/qa-check";
 import { logger } from "../src/logger";
-import { answer, ask, DAILY_LIMIT, FALLBACK, HOURLY_LIMIT, openGames, SPOILER, USAGE } from "../src/qa";
+import { answer, anyGameOpen, ask, DAILY_LIMIT, FALLBACK, HOURLY_LIMIT, openGames, USAGE } from "../src/qa";
 import { qaEnabled, resetQaLimits } from "../src/qa-limits";
 
 const NOW = new Date(2027, 0, 5, 15, 0).getTime();
@@ -100,12 +100,12 @@ describe("answer", () => {
     expect(await answer("q", undefined, none, bible)).toMatchObject({ outcome: "fallback" });
   });
 
-  it("won't give away an open game, and doesn't retry", async () => {
+  it("won't give away an open game, with the same reply as any fallback, and doesn't retry", async () => {
     const open: OpenGames = { verses: [], stories: [{ answers: ["lazarus"] }] };
     says(draft("Jesus wept for Lazarus.", ["John 11:35"]));
     expect(await answer("q", undefined, open, bible)).toEqual({
       outcome: "spoiler",
-      text: SPOILER,
+      text: FALLBACK,
       attempts: 1,
     });
     expect(fake.answerQuestion).toHaveBeenCalledOnce();
@@ -143,6 +143,31 @@ describe("openGames", () => {
     expect(open.stories).toEqual([{ answers: ["noah"], reference: "Genesis 6-9" }]);
   });
 
+  it("lists the Word Search's unfound words and its reference while it's open", () => {
+    const wordSearch = {
+      theme: "Fruit of the Spirit",
+      reference: "Galatians 5:22-23",
+      words: ["LOVE", "JOY", "PEACE"].map(word => ({ word, cells: [] })),
+      found: [{ word: "JOY", id: "1", name: "A", points: 1 }],
+      postedAt: NOW,
+      closed: false,
+    };
+    const open = openGames({ wordSearch } as never, NOW);
+    expect(open.words).toEqual(["LOVE", "PEACE"]);
+    expect(open.stories).toEqual([{ answers: [], reference: "Galatians 5:22-23" }]);
+    expect(openGames({ wordSearch: { ...wordSearch, closed: true } } as never, NOW)).toEqual({
+      verses: [],
+      stories: [],
+      words: [],
+    });
+  });
+
+  it("says whether any game is open", () => {
+    expect(anyGameOpen()).toBe(false);
+    fake.state = { riddle: { answers: ["noah"], postedAt: NOW, closed: false } };
+    expect(anyGameOpen()).toBe(true);
+  });
+
   it("drops revealed, closed and yesterday's games", () => {
     const yesterday = NOW - 24 * 60 * 60_000;
     const s = {
@@ -152,7 +177,7 @@ describe("openGames", () => {
       riddle: { ...story, closed: true },
       emojiGame: { ...story, postedAt: yesterday },
     };
-    expect(openGames(s as never, NOW)).toEqual({ verses: [], stories: [] });
+    expect(openGames(s as never, NOW)).toEqual({ verses: [], stories: [], words: [] });
   });
 });
 

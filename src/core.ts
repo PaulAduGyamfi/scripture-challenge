@@ -19,7 +19,7 @@ import { closingPost, openingPost } from "./wordsearch";
 // bot.ts, sim.ts and the tests use everything through core
 export { replyTo, type Post, type Reply } from "./format";
 export { SCHEDULE, timeOf } from "./schedule";
-export { ask, ANSWER_MARK } from "./qa";
+export { anyGameOpen, ask, ANSWER_MARK } from "./qa";
 export { qaEnabled } from "./qa-limits";
 export {
   todayPuzzle,

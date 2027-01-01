@@ -16,7 +16,6 @@ export const MAX_REFS = 3;
 
 export const USAGE = "🙋 Ask me a Bible question, like *!ask why did Jesus weep?*";
 export const FALLBACK = "🙏 I couldn't find a solid scripture for that one. Try asking it another way?";
-export const SPOILER = "🤐 That would give away one of today's games. Ask me again after the reveal 😉";
 export const HOURLY_LIMIT = `⏳ That's ${QUESTIONS_PER_HOUR} questions this hour. Ask me again a bit later!`;
 export const DAILY_LIMIT = "😴 I've answered all the questions I can for today. Ask me again tomorrow!";
 
@@ -25,13 +24,25 @@ export type Outcome = "answered" | "declined" | "fallback" | "spoiler" | "unavai
 // The games still open today, read from state.json without changing it
 export function openGames(s: state.State = state.load(), now = Date.now()): OpenGames {
   const today = (at: number) => dayKey(at) === dayKey(now);
-  const open: OpenGames = { verses: [], stories: [] };
+  const open: OpenGames = { verses: [], stories: [], words: [] };
   if (s.today && !s.revealed && today(s.today.postedAt)) open.verses.push(s.today);
   if (s.review && !s.review.closed && today(s.review.verse.postedAt)) open.verses.push(s.review.verse);
   for (const g of [s.riddle, s.emojiGame])
     if (g && !g.closed && today(g.postedAt))
       open.stories.push({ answers: g.answers, reference: g.reference });
+  const ws = s.wordSearch;
+  if (ws && !ws.closed && today(ws.postedAt)) {
+    const found = new Set(ws.found.map(f => f.word));
+    open.words = ws.words.map(w => w.word).filter(w => !found.has(w));
+    if (ws.reference) open.stories.push({ answers: [], reference: ws.reference });
+  }
   return open;
+}
+
+// True while any game is open, when an @mention or a reply is more likely a guess than a question
+export function anyGameOpen(): boolean {
+  const open = openGames();
+  return open.verses.length > 0 || open.stories.length > 0 || (open.words ?? []).length > 0;
 }
 
 function format(prose: string, verses: { ref: VerseRef; text: string }[]): string {
@@ -65,7 +76,8 @@ export async function answer(
       .flatMap(c => (c.ref && c.text ? [{ ref: c.ref, text: c.text }] : []))
       .slice(0, MAX_REFS);
     const cited = verses.map(v => v.ref);
-    if (spoils(open, draft.answer, cited)) return { outcome: "spoiler", text: SPOILER, attempts: attempt };
+    // The same reply as any other fallback, so it can't be used to check a guess at an open game
+    if (spoils(open, draft.answer, cited)) return { outcome: "spoiler", text: FALLBACK, attempts: attempt };
     problem =
       proseProblem(draft.answer, cited) ??
       (verses.length === 0
