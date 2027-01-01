@@ -9,9 +9,9 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { passageOf } from "../src/bible";
 import { isChatter } from "../src/domain/chatter";
-import { verifyInterpretation } from "../src/domain/evidence";
+import { solvesRiddle, tellsVerse } from "../src/domain/describes";
+import { isAccepted, verifyInterpretation } from "../src/domain/evidence";
 import { findBook, mightBeReference, namesStory, parseReference } from "../src/domain/matching";
-import { answersRiddle } from "../src/domain/riddle-matching";
 import type { Guess } from "../src/types";
 
 const FILE = path.join("evals", "candidates.jsonl");
@@ -141,11 +141,13 @@ async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Pro
   const guess = await readReference(message, ai);
   const direct =
     row.game === "riddle"
-      ? answersRiddle(message, puzzle.answers)
+      ? solvesRiddle(message, puzzle.answers, passage)
       : namesStory(message, puzzle.answers, passage);
   let got: string = guess ? "wrong" : "not_a_guess"; // a verse reference gets 🤔
   let namedIt = false;
   if (direct) got = "win";
+  else if (row.game === "riddle" && guess && tellsVerse(passage, guess))
+    got = "close"; // the riddle's own verse
   else if (!guess && /[a-z]{3}/i.test(message) && !isChatter(message)) {
     const result =
       row.game === "riddle"
@@ -153,9 +155,8 @@ async function evaluateAnswer(row: Exclude<Row, { game: "verse" }>, ai: Ai): Pro
         : await ai.judgeStoryGuess(message, row.context.puzzle!);
     const judgment = verifyInterpretation(message, puzzle, result);
     got = judgment === "verified" ? "win" : judgment;
-    // Without evidence, "unverified" can only mean the AI named an accepted answer
     namedIt =
-      verifyInterpretation(message, { game: row.game, answers: puzzle.answers }, result) === "unverified";
+      typeof result === "object" && result.intent === "answer" && isAccepted(result.candidate, puzzle);
   }
   if (got === "win") return { got, problem: label === "win" ? null : "false win" };
   if (label === "win")

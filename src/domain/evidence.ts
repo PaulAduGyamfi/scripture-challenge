@@ -228,6 +228,20 @@ function isPartOfAnswer(message: string, { answers, passage }: Puzzle): boolean 
   });
 }
 
+// Did the AI name the answer?
+export function isAccepted(candidate: string, puzzle: Puzzle): boolean {
+  const id = plain(candidate);
+  if (!id) return false;
+  return (
+    puzzle.answers.some(a => plain(a) === id) ||
+    (puzzle.game === "riddle" &&
+      (answersRiddle(candidate, puzzle.answers) ||
+        // However the AI words it: "the youth who fled naked" for "The young man at the arrest"
+        describesAnswer(candidate, puzzle.answers, puzzle.passage))) ||
+    (puzzle.game === "emoji" && namesStory(candidate, puzzle.answers))
+  );
+}
+
 export function verifyInterpretation(
   message: string,
   puzzle: Puzzle,
@@ -240,15 +254,8 @@ export function verifyInterpretation(
     // One meaningful word can't be several guesses
     return several && isAnswerAttempt(message) && keyWords(message).length === 1 ? "wrong" : result.intent;
   }
-  const id = plain(result.candidate);
-  if (!id) return "not_a_guess";
-  const accepted =
-    puzzle.answers.some(a => plain(a) === id) ||
-    (puzzle.game === "riddle" &&
-      (answersRiddle(result.candidate, puzzle.answers) ||
-        // However the AI words it: "the youth who fled naked" for "The young man at the arrest"
-        describesAnswer(result.candidate, puzzle.answers, puzzle.passage))) ||
-    (puzzle.game === "emoji" && namesStory(result.candidate, puzzle.answers));
+  if (!plain(result.candidate)) return "not_a_guess";
+  const accepted = isAccepted(result.candidate, puzzle);
   const supported = supportedDescription(message, puzzle.evidence ?? []);
   if (accepted && supported) return "verified";
   const { passage } = puzzle;

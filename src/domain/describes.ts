@@ -1,8 +1,10 @@
 import { withoutBrackets } from "./answer-forms";
 import { answerPhrase, isAnswerAttempt } from "./answer-intent";
 import { isChatter } from "./chatter";
-import { BOOKS } from "../types";
-import { allWords, keyWords, type Passage } from "./words";
+import { splitReference } from "./matching";
+import { answersRiddle } from "./riddle-matching";
+import { BOOKS, type Guess as Ref } from "../types";
+import { allWords, countsFit, keyWords, type Passage } from "./words";
 
 // Many riddles are about someone or something without a name ("The blind man at Bethsaida"), and there are many
 // right ways to say who that is. So instead of comparing wording, this checks the meaning in two steps: is it the
@@ -28,7 +30,9 @@ const ROLES = "centurion eunuch jailer paralytic invalid medium criminal guest c
   .flatMap(allWords);
 const PEOPLE = new Set([
   ...ROLES,
-  ..."man woman boy girl child king queen servant soldier widow prophet leper thief slave".split(" "),
+  ..."man woman boy girl child king queen servant soldier widow prophet leper thief slave"
+    .split(" ")
+    .flatMap(allWords),
 ]);
 // A name of its own, unlike a people: "Eglon king of Moab", not "Samaritan woman"
 const OF_A_PEOPLE = /(?:ite|ian|itan|ish|ess)s?$/i;
@@ -54,6 +58,7 @@ const wordsOf = (text: string): string[] => allWords(text).filter(w => !FILLER.h
 interface Guess {
   words: string[];
   details: string[];
+  places: Set<string>; // "in Gethsemane", unlike "the young man Judas"
   owned: (kind: string) => boolean; // "the blind man's father" is about the father
 }
 
@@ -66,7 +71,13 @@ function read(message: string): Guess | null {
   );
   if (!isAnswerAttempt(phrase)) return null;
   const owners = new Set([...phrase.matchAll(/([a-z]+)['’]s?\b/g)].flatMap(m => allWords(m[1] ?? "")));
-  return { words: wordsOf(phrase), details: [...new Set(keyWords(phrase))], owned: kind => owners.has(kind) };
+  const places = [...phrase.matchAll(/\b(?:in|at|near|from) (?:the )?([a-z-]+)/g)];
+  return {
+    words: wordsOf(phrase),
+    details: [...new Set(keyWords(phrase))],
+    places: new Set(places.flatMap(m => allWords(m[1] ?? ""))),
+    owned: kind => owners.has(kind),
+  };
 }
 
 // Everything up to the last word of the kind, if all of it was said: "naked young man | who fled"
@@ -98,16 +109,19 @@ function fits(guess: Guess, answer: string, passage: Passage, named: boolean): b
 
   const own = new Set(keyWords(listed));
   const isTrue = (w: string) => own.has(w) || passage.words.has(w);
-  const person = whole.find(w => PEOPLE.has(w));
+  // Not the owner: "A soldier's spear" is about the spear
+  const owners = new Set([...listed.matchAll(/([a-z]+)['’]/g)].flatMap(m => allWords(m[1] ?? "")));
+  const person = whole.find(w => PEOPLE.has(w) && !owners.has(w));
 
   // "An unknown man", "the young unnamed man": right when the answer is a man the Bible doesn't name
   const nameless = guess.words.some(w => NAMELESS.has(w));
   const rest = guess.words.filter(w => !NAMELESS.has(w));
   // "The unnamed Sabbath-breaker" is a man without the sheet saying so
-  if (nameless && !named && wordsOf(listed).some(w => NAMELESS.has(w)) && rest.join() === "man") return true;
-  // The answer must be that one person, not something of theirs: "A soldier's spear"
-  const theirs = new RegExp(`\\b${person}(?:s|['’]s?)\\b`).test(listed);
-  if (nameless && (!person || named || theirs)) return false;
+  if (nameless && !named && wordsOf(listed).some(w => NAMELESS.has(w)) && rest.join() === "man")
+    return !person || person === "man";
+  // The answer must be one person: "The four lepers of Samaria" isn't "an unknown leper"
+  const several = (listed.match(/[a-z]+s\b/g) ?? []).some(w => person && allWords(w).includes(person));
+  if (nameless && (!person || named || several)) return false;
   if (nameless && person && rest.includes(person) && rest.every(w => whole.includes(w))) return true;
 
   const tells = (kind: string[], strict: boolean): boolean => {
@@ -122,15 +136,10 @@ function fits(guess: Guess, answer: string, passage: Passage, named: boolean): b
 
     const details = guess.details.filter(w => !kind.includes(w) && !NAMELESS.has(w));
     const right = details.filter(isTrue);
-    // Words from elsewhere in the chapter say nothing either way, unless it's someone else's name
+    // Words from elsewhere in the chapter say nothing either way, but someone else's name is wrong
     const unproven = details.filter(w => !isTrue(w) && !passage.chapterWords.has(w));
-    const saysOwnNames = [...own].filter(isName).every(w => guess.details.includes(w));
-    if (
-      details.some(
-        w => isName(w) && !isTrue(w) && w !== JESUS && !(saysOwnNames && passage.chapterWords.has(w))
-      )
-    )
-      return false;
+    const isPlace = (w: string) => guess.places.has(w) && passage.chapterWords.has(w);
+    if (details.some(w => isName(w) && !isTrue(w) && w !== JESUS && !isPlace(w))) return false;
     if (!right.some(w => !isName(w)) || unproven.length > right.length) return false;
     return !strict || (unproven.length === 0 && right.length > 1);
   };
@@ -146,12 +155,12 @@ function fits(guess: Guess, answer: string, passage: Passage, named: boolean): b
 // "King David" for David. In the New Testament "King Saul" would be someone else, and there are no apostles in the Old.
 const TITLE =
   /^(?:the )?(king|queen|prophet|prophetess|judge|priest|apostle|disciple|saint|st\.?) ([a-z-]+)$/;
-const ANY_TIME = new Set(["prophet", "prophetess", "priest"]);
+const NEW_ONLY = new Set(["apostle", "disciple", "saint", "st", "st."]);
 function titled(message: string, answers: string[], passage: Passage): boolean {
   const [, title = "", name = ""] = TITLE.exec(answerPhrase(message)) ?? [];
   if (!name || !answers.some(a => a.toLowerCase() === name)) return false;
   const old = passage.ranges.every(r => BOOKS.findIndex(b => b === r.book) < BOOKS.indexOf("Matthew"));
-  return ANY_TIME.has(title) || old === ["king", "queen", "judge"].includes(title);
+  return old ? !NEW_ONLY.has(title) : !(title === "king" && name === "saul");
 }
 
 // Needs exact verses: a whole chapter can have several blind men in it
@@ -160,7 +169,24 @@ export function describesAnswer(message: string, answers: string[], passage?: Pa
   if (titled(message, answers, passage)) return true;
   const guess = read(message);
   const named = isNamed(answers, passage);
-  return !!guess && answers.flatMap(withoutBrackets).some(answer => fits(guess, answer, passage, named));
+  return (
+    !!guess &&
+    answers
+      .flatMap(withoutBrackets)
+      // "The seven golden lampstands" isn't "The golden lampstand"
+      .some(answer => countsFit(message, [answer], passage) && fits(guess, answer, passage, named))
+  );
+}
+
+export const tellsVerse = (passage: Passage | null | undefined, { book, chapter, verse }: Ref): boolean =>
+  !!passage?.verses.some(v => v.book === book && v.chapter === chapter && v.verse === verse);
+
+// The listed answer, or any true description of the same person or thing, with or without the riddle's verse
+export function solvesRiddle(text: string, answers: string[], passage?: Passage | null): boolean {
+  const said = splitReference(text);
+  return [text, said && tellsVerse(passage, said.guess) ? said.rest : ""].some(
+    t => !!t && (answersRiddle(t, answers) || describesAnswer(t, answers, passage))
+  );
 }
 
 // Says the whole kind of person or thing, like "young man", whatever else it says about them
@@ -168,8 +194,8 @@ export function saysWho(message: string, answers: string[], passage?: Passage | 
   const guess = passage ? read(message) : null;
   return (
     !!guess &&
-    answers.some(answer => {
-      const kind = wordsOf(sameKind(answer).split(DETAILS)[0] ?? "");
+    answers.flatMap(withoutBrackets).some(answer => {
+      const kind = wordsOf(sameKind(answer).split(DETAILS)[0] ?? "").filter(w => !NAMELESS.has(w));
       return kind.length > 1 && !!subject(guess.words, kind) && !guess.owned(kind.at(-1) ?? "");
     })
   );

@@ -6,7 +6,7 @@ import { passageOf } from "./bible";
 import { lateAnswer, onTrackAnswer, winEmoji, winReview, winRiddle, winToday, type Win } from "./answers";
 import { dayKey } from "./domain/calendar";
 import { isChatter } from "./domain/chatter";
-import { describesAnswer } from "./domain/describes";
+import { solvesRiddle, tellsVerse } from "./domain/describes";
 import { verifyInterpretation, type Interpretation } from "./domain/evidence";
 import {
   isCorrect,
@@ -17,7 +17,6 @@ import {
   quotesVerse,
   startsVerse,
 } from "./domain/matching";
-import { answersRiddle } from "./domain/riddle-matching";
 import { guessedWord } from "./domain/wordsearch";
 import type { Reply } from "./format";
 import type { EmojiGame, RiddleGame, State } from "./state";
@@ -53,11 +52,8 @@ export interface Trace {
 }
 
 const judgingOn = () => process.env.AI_JUDGING?.trim().toLowerCase() !== "off";
-// The listed answer, or any true description of the same person or thing
 const solves = (text: string, { answers, reference }: RiddleGame) =>
-  answersRiddle(text, answers) || describesAnswer(text, answers, passageOf(reference));
-const tellsVerse = (reference: string | undefined, { book, chapter, verse }: Guess): boolean =>
-  !!passageOf(reference)?.verses.some(v => v.book === book && v.chapter === chapter && v.verse === verse);
+  solvesRiddle(text, answers, passageOf(reference));
 const nothing: Decision = { reply: null };
 const react = (emoji: string): Decision => ({ reply: { kind: "react", emoji } });
 
@@ -134,8 +130,8 @@ export function decide(s: State, message: Incoming, found: Findings, trace: Trac
   }
 
   // The riddle's own verse, but not who or what it's about. It would otherwise get 🤔 for the morning puzzle.
-  const verse = riddle && !riddle.closed ? (parsed ?? parseReference(text)) : null;
-  if (verse && tellsVerse(riddle?.reference, verse)) return react("👀");
+  const verse = riddle && !riddle.closed ? (guess ?? parseReference(text)) : null;
+  if (verse && tellsVerse(passageOf(riddle?.reference), verse)) return react("👀");
 
   // A proposed identity also needs independent evidence from the original message
   const wordy = !guess && /[a-z]{3}/i.test(text);

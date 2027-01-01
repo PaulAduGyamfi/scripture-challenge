@@ -5,7 +5,7 @@ vi.mock("../src/ai", () => import("./helpers/core-setup").then(f => f.aiMock));
 import * as ai from "../src/ai";
 import { passageOf } from "../src/bible";
 import * as core from "../src/core";
-import { describesAnswer } from "../src/domain/describes";
+import { describesAnswer, saysWho } from "../src/domain/describes";
 import { verifyInterpretation } from "../src/domain/evidence";
 import { answersRiddle } from "../src/domain/riddle-matching";
 import { AMA, fakes, freshGameEachTest, MIN, START } from "./helpers/core-setup";
@@ -135,6 +135,58 @@ const ROWS: { answers: string[]; reference: string; right: string[]; wrong: stri
     right: ["the apostle Saul"],
     wrong: ["King Saul"],
   },
+  { answers: ["Herod"], reference: "Acts 12:21-23", right: ["King Herod"], wrong: ["King Agrippa"] },
+  { answers: ["Solomon"], reference: "Matthew 6:29", right: ["King Solomon"], wrong: ["King David"] },
+  // The owner isn't the answer
+  {
+    answers: ["A soldier's spear"],
+    reference: "John 19:34",
+    right: ["the spear of the soldier"],
+    wrong: ["the soldier who pierced his side with a spear"],
+  },
+  {
+    answers: ["The widow's son at Nain"],
+    reference: "Luke 7:11-15",
+    right: ["the widow's son"],
+    wrong: ["the widow whose only son was dead"],
+  },
+  // Someone else from the same chapter
+  {
+    answers: ["The young man at the arrest of Jesus"],
+    reference: "Mark 14:51-52",
+    right: ["the young man who followed Jesus"],
+    wrong: ["the young man Peter who followed Jesus", "the young man Judas at the arrest of Jesus"],
+  },
+  {
+    answers: ["The unforgiving servant"],
+    reference: "Matthew 18:23-28",
+    right: ["the unforgiving servant who owed ten thousand talents"],
+    wrong: ["the unforgiving servant Peter who owed ten thousand talents"],
+  },
+  {
+    answers: ["The golden lampstand"],
+    reference: "Zechariah 4:2-3",
+    right: ["the golden lampstand with seven lamps"],
+    wrong: ["the seven golden lampstands"],
+  },
+  {
+    answers: ["The unnamed woman who anointed Jesus"],
+    reference: "Mark 14:3-9",
+    right: ["an unknown woman"],
+    wrong: ["an unknown man"],
+  },
+  {
+    answers: ["The slave at the door"],
+    reference: "John 18:17",
+    right: ["an unnamed slave"],
+    wrong: ["an unnamed king"],
+  },
+  {
+    answers: ["Lamech (Descendant of Cain)"],
+    reference: "Genesis 4:23",
+    right: ["Lamech"],
+    wrong: ["descendant of Cain"],
+  },
   { answers: ["Anna"], reference: "Luke 2:36-37", right: ["Anna"], wrong: ["Annas"] },
   {
     answers: ["The church in Ephesus"],
@@ -219,6 +271,13 @@ it("gives 👀, not silence, when the answer is right but a detail isn't in the 
     )
   ).toBe("close"));
 
+it.each([
+  ["The unnamed Sabbath-breaker", "the Sabbath-breaker from Egypt", "Numbers 15:32-36"],
+  ["The younger (prodigal) son", "the younger son from Egypt", "Luke 15:15-16"],
+])("knows %s is meant by %s", (answer, guess, reference) =>
+  expect(saysWho(guess, [answer], passageOf(reference))).toBe(true)
+);
+
 describe("a riddle answered with its verse", () => {
   const post = async () => {
     vi.setSystemTime(START.getTime() + 180 * MIN);
@@ -231,6 +290,21 @@ describe("a riddle answered with its verse", () => {
       await post();
       expect(await core.handleMessage(AMA, "Ama", text)).toEqual({ kind: "react", emoji: "👀" });
       expect(ai.judgeRiddleGuess).not.toHaveBeenCalled();
+    }
+  );
+  it.each([
+    "Mark 14:51 - the young man who fled naked",
+    "The young man who fled naked (Mark 14:51-52 NKJV)",
+    "unknown man, mark chapter 14 verse 51",
+  ])("wins with the answer and the verse: %s", async text => {
+    await post();
+    expect(await core.handleMessage(AMA, "Ama", text)).toMatchObject({ kind: "win" });
+  });
+  it.each(["Mark 14:51 John Mark", "Mark 14:10 - the man who fled naked"])(
+    "doesn't win with a wrong name or verse: %s",
+    async text => {
+      await post();
+      expect(await core.handleMessage(AMA, "Ama", text)).not.toMatchObject({ kind: "win" });
     }
   );
   it("still gives 🤔 for another verse", async () => {

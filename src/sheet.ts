@@ -158,7 +158,9 @@ export async function loadRiddles(): Promise<Riddle[]> {
                 .filter(Boolean),
             }
           : {}),
-        answers: [wholeList(r.data.Answers) ?? "", ...r.data.Answers.split(",")]
+        // One name from a list of names isn't the answer
+        answers: [wholeList(r.data.Answers) ?? r.data.Answers.split(",")]
+          .flat()
           .map(a => a.trim())
           .filter(Boolean),
         reference: r.data.Reference || undefined,

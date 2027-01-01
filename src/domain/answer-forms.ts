@@ -2,7 +2,7 @@
 // sheet doesn't need "the wife of Lot" next to "Lot's wife". They're compared like listed answers.
 
 // Notes about the answer, not another name for it: "Lamech (descendant of Cain)", "Joab (killing Amasa)"
-const NOTE = /^(?:[a-z]+ing|and|or|descendant|son|daughter)\b|\b(?:was|is|were|are)\b/;
+const NOTE = /^(?:(?!king\b)[a-z]+ing|and|or|descendant|son|daughter)\b|\b(?:was|is|were|are)\b/i;
 
 // "The bronze serpent (Nehushtan)" -> without the brackets, with them read out, and "Nehushtan" itself.
 // In the middle they replace the word before them: "The log (tree) at Marah" -> "The tree at Marah".
@@ -26,7 +26,7 @@ function orders(items: string[]): string[][] {
 
 function reworded(answer: string): string[] {
   const forms: string[] = [];
-  const owned = /^(?:the )?([\w-]+)['’]s? (.+)$/i.exec(answer);
+  const owned = /^(?:(?:the|an?) )?([\w-]+)['’]s? (.+)$/i.exec(answer);
   if (owned) {
     const [, owner = "", thing = ""] = owned;
     forms.push(`${thing} of ${owner}`, `${owner.replace(/s$/, "")}s ${thing}`); // "jobs wife"
@@ -54,10 +54,12 @@ export function answerForms(answer: string): string[] {
 }
 
 // The sheet separates different answers with commas, which also cuts one answer that is a list of names:
-// "Shadrach, Meshach and Abednego". Returns that whole answer, or null for answers that are alternatives.
+// "Shadrach, Meshach and Abednego". Returns that whole answer, or null for answers that are alternatives. Only
+// single names count as a list, because "The two spies, Joshua and Caleb" is two ways to say the same thing.
 export function wholeList(cell: string): string | null {
-  const parts = cell.split(",").map(p => p.trim().toLowerCase());
-  const last = parts.pop() ?? "";
-  if (!parts.length || !/\w and \w/.test(last) || /[()]/.test(parts.join())) return null;
-  return parts.some(p => !p || / and /.test(p) || last.includes(p)) ? null : cell.trim();
+  const parts = cell.split(",").map(p => p.trim());
+  const last = (parts.pop() ?? "").replace(/^and /i, "and ");
+  if (!parts.length || !(/\w and \w/.test(last) || (parts.length > 1 && /^and \w/.test(last)))) return null;
+  const isName = (p: string) => /^[A-Z][\w'’-]*$/.test(p) && !last.toLowerCase().includes(p.toLowerCase());
+  return parts.every(isName) ? cell.trim() : null;
 }
