@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import { readSnapshot, writeSnapshot } from "./db";
+import { logger, errorKind, hashSender } from "./logger";
 import { BOOKS } from "./types";
 
-// The exact shape of state.json. If the file doesn't match, the bot refuses to start
+// The exact shape of the saved game. If it doesn't match, the bot refuses to start
 // instead of quietly wiping everyone's scores.
 const TodaySchema = z.object({
   book: z.enum(BOOKS),
@@ -53,6 +55,7 @@ const ReviewSchema = z.object({
 const EmojiGameSchema = z.object({
   story: z.string(),
   answers: z.array(z.string()),
+  evidence: z.array(z.string()).default([]),
   reference: z.string().optional(),
   emoji: z.string(),
   postedAt: z.number(),
@@ -64,13 +67,59 @@ const EmojiGameSchema = z.object({
 const RiddleGameSchema = z.object({
   riddle: z.string(),
   answers: z.array(z.string()),
+  evidence: z.array(z.string()).default([]),
   reference: z.string().optional(),
   postedAt: z.number(),
   winner: WinnerSchema.omit({ type: true }).nullable(),
   closed: z.boolean(),
 });
 
-const StateSchema = z.object({
+// The 2 PM Word Search, open until 5 PM or until every word is found
+const WordSearchSchema = z.object({
+  theme: z.string(),
+  reference: z.string().optional(),
+  grid: z.array(z.string()), // one string of letters per row
+  words: z.array(z.object({ word: z.string(), cells: z.array(z.tuple([z.number(), z.number()])) })),
+  found: z
+    .array(z.object({ word: z.string(), id: z.string(), name: z.string(), points: z.number() }))
+    .default([]), // in the order they were found
+  postedAt: z.number(),
+  closed: z.boolean(),
+});
+
+const WrappedSchema = z.object({
+  since: z.string(),
+  announced: z.string().optional(),
+  archive: z
+    .array(
+      PlayerSchema.pick({
+        name: true,
+        points: true,
+        wins: true,
+        season: true,
+        fastestMin: true,
+        emojiWins: true,
+        riddleWins: true,
+      }).extend({ id: z.string() })
+    )
+    .default([]),
+  events: z
+    .array(
+      z.object({
+        day: z.string(),
+        game: z.enum(["daily", "review", "emoji", "riddle", "partial", "late"]),
+        id: z.string().optional(), // absent for puzzle openings
+        points: z.number().optional(),
+        seconds: z.number().optional(),
+        ref: z.string().optional(),
+        book: z.string().optional(),
+        decoded: z.boolean().optional(),
+      })
+    )
+    .default([]),
+});
+
+export const StateSchema = z.object({
   today: TodaySchema.nullable(),
   winner: WinnerSchema.nullable(),
   hintsGiven: z.number(),
@@ -86,7 +135,10 @@ const StateSchema = z.object({
   storiesUsed: z.array(z.string()).default([]), // Emoji Bible stories so far; reset when all used
   riddle: RiddleGameSchema.nullable().default(null),
   riddlesUsed: z.array(z.string()).default([]), // riddles so far; reset when all used
+  wordSearch: WordSearchSchema.nullable().default(null),
+  wordSearchesUsed: z.array(z.string()).default([]), // Word Search themes so far; reset when all used
   scores: z.record(z.string(), PlayerSchema),
+  wrapped: WrappedSchema.optional(), // legacy games start tracking at the first new event
 });
 
 export type State = z.infer<typeof StateSchema>;
@@ -94,63 +146,130 @@ export type Player = z.infer<typeof PlayerSchema>;
 export type Review = z.infer<typeof ReviewSchema>;
 export type EmojiGame = z.infer<typeof EmojiGameSchema>;
 export type RiddleGame = z.infer<typeof RiddleGameSchema>;
+export type WordSearch = z.infer<typeof WordSearchSchema>;
 
 const FILE = "state.json";
 const BACKUPS = "backups";
 const KEEP_BACKUPS = 30;
-const RESTORE = `Copy the newest file from the ${BACKUPS} folder over ${FILE}.`;
+
+// Where the game is saved. STORAGE_BACKEND=json is the rollback; each backend also keeps the
+// other one's copy up to date, so switching only takes a restart.
+function backend(): "json" | "sqlite" {
+  const value = process.env.STORAGE_BACKEND?.trim() || "sqlite";
+  if (value !== "json" && value !== "sqlite") {
+    throw new Error('STORAGE_BACKEND must be "json" or "sqlite"');
+  }
+  return value;
+}
 
 export function load(): State {
-  if (!fs.existsSync(FILE)) {
-    return {
-      today: null,
-      winner: null,
-      hintsGiven: 0,
-      revealed: false,
-      lateSolvers: [],
-      hints: [],
-      onTrack: [],
-      used: [],
-      history: [],
-      review: null,
-      reviewed: [],
-      emojiGame: null,
-      storiesUsed: [],
-      riddle: null,
-      riddlesUsed: [],
-      scores: {},
-    };
-  }
+  return (backend() === "sqlite" ? readSqlite() : readJson()) ?? emptyState();
+}
+
+function emptyState(): State {
+  return {
+    today: null,
+    winner: null,
+    hintsGiven: 0,
+    revealed: false,
+    lateSolvers: [],
+    hints: [],
+    onTrack: [],
+    used: [],
+    history: [],
+    review: null,
+    reviewed: [],
+    emojiGame: null,
+    storiesUsed: [],
+    riddle: null,
+    riddlesUsed: [],
+    wordSearch: null,
+    wordSearchesUsed: [],
+    scores: {},
+  };
+}
+
+function readJson(): State | null {
+  if (!fs.existsSync(FILE)) return null;
+  const restore = `Copy the newest file from the ${BACKUPS} folder over ${FILE}.`;
   let raw: unknown;
   try {
     raw = JSON.parse(fs.readFileSync(FILE, "utf8"));
   } catch {
-    throw new Error(`${FILE} is not valid JSON. ${RESTORE}`);
+    throw new Error(`${FILE} is not valid JSON. ${restore}`);
   }
+  return validate(raw, FILE, restore);
+}
+
+function readSqlite(): State | null {
+  const raw = readSnapshot();
+  if (raw === undefined) {
+    // Starting empty here would wipe everyone's scores, so make the import a deliberate step
+    if (fs.existsSync(FILE)) {
+      throw new Error(`SQLite has no saved game, but ${FILE} exists. Import it with: npm run db:migrate`);
+    }
+    return null;
+  }
+  const restore = `Copy the newest file from the ${BACKUPS} folder over ${FILE}, then run: npm run db:migrate`;
+  return validate(raw, "The SQLite database", restore);
+}
+
+function validate(raw: unknown, source: string, restore: string): State {
   const parsed = StateSchema.safeParse(raw);
-  if (!parsed.success) {
-    const problems = parsed.error.issues.map(i => `${i.path.map(String).join(".")}: ${i.message}`);
-    throw new Error(`${FILE} looks damaged (${problems.join("; ")}). ${RESTORE}`);
+  if (parsed.success) return parsed.data;
+  const problems = parsed.error.issues.map(({ path: keys, message }) => {
+    // scores is keyed by WhatsApp ID, which must not reach the logs
+    const field = keys.map((key, i) =>
+      i === 1 && keys[0] === "scores" ? hashSender(String(key)) : String(key)
+    );
+    return `${field.join(".")}: ${message}`;
+  });
+  throw new Error(`${source} looks damaged (${problems.join("; ")}). ${restore}`);
+}
+
+// The chosen backend must succeed. The other one is only a copy, so its failure is logged.
+export function save(s: State): void {
+  if (backend() === "sqlite") {
+    writeSnapshot(() => s);
+    mirror("json_mirror_failed", () => writeJson(FILE, s));
+  } else {
+    writeJson(FILE, s);
+    mirror("sqlite_mirror_failed", () => writeSnapshot(() => s));
   }
-  return parsed.data;
 }
 
 // Writes to a temporary file first, then swaps it in, so a crash mid-save
-// can never leave a half-written state.json.
-export function save(s: State): void {
-  const tmp = `${FILE}.tmp`;
+// can never leave a half-written file.
+function writeJson(file: string, s: State): void {
+  const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
-  fs.renameSync(tmp, FILE);
+  fs.renameSync(tmp, file);
 }
-// Copies state.json to backups/state-2026-03-04.json, keeping the newest 30 days
+
+function mirror(event: string, write: () => void): void {
+  try {
+    write();
+  } catch (error) {
+    try {
+      logger.error({ event, error: errorKind(error) }, "Storage mirror failed");
+    } catch {
+      // A logging failure must not invalidate a completed save.
+    }
+  }
+}
+
+// Saves the game as JSON in backups/state-2026-03-04.json, keeping the newest 30 days
 export function backup(now = new Date()): string | null {
-  if (!fs.existsSync(FILE)) return null;
+  const sqlite = backend() === "sqlite";
+  const s = sqlite ? readSqlite() : null;
+  if (sqlite ? !s : !fs.existsSync(FILE)) return null;
   fs.mkdirSync(BACKUPS, { recursive: true });
   const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
     .map(n => String(n).padStart(2, "0"))
     .join("-");
   const dest = path.join(BACKUPS, `state-${day}.json`);
-  fs.copyFileSync(FILE, dest);
+  if (s) writeJson(dest, s);
+  else fs.copyFileSync(FILE, dest);
   const old = fs
     .readdirSync(BACKUPS)
     .filter(f => /^state-\d{4}-\d{2}-\d{2}\.json$/.test(f))

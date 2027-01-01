@@ -4,6 +4,7 @@
         "Read(./.env)",
         "Read(./.env.*)",
         "Read(./state.json)",
+        "Read(./data/**)",
         "Read(./backups/**)",
         "Read(./.wwebjs_auth/**)",
         "Bash(npm run deploy *)",

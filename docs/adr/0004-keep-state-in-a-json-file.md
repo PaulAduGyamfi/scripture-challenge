@@ -1,6 +1,6 @@
 # 0004. Keep state in a JSON file for now
 
-- **Status:** Accepted
+- **Status:** Superseded by [0006](0006-keep-state-in-sqlite.md)
 - **Date:** 2026-10-27
 - **Related:** `src/state.ts`; AGENTS.md I2 and I3; baseline audit R-11, R-13, R-21
 

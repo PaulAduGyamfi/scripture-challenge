@@ -13,10 +13,12 @@ export const LATE_SPOTS = 3; // how many of them
 export const ON_TRACK_POINTS = 1; // the start of the verse or a quote from it: once, round stays open
 
 // Midday Review: a verse from 2+ weeks ago, worth less, no speed bonus or bonus spots
-export const REVIEW_POINTS: Record<AnswerType, number> = { both: 5, reference: 3, decoded: 2 };
+export const REVIEW_POINTS: Record<AnswerType, number> = { both: 7, reference: 4, decoded: 2 };
 
-export const EMOJI_POINTS = 2; // Emoji Bible, first correct answer only
-export const RIDDLE_POINTS = 3; // Bible Riddle, first correct answer only
+export const EMOJI_POINTS = 4; // Emoji Bible, first correct answer only
+export const RIDDLE_POINTS = 5; // Bible Riddle, first correct answer only
+export const WORD_POINTS = 2; // Word Search, each word found
+export const LAST_WORD_BONUS = 2; // Word Search, on top for whoever finds the last word
 
 export function scoreAnswer(type: AnswerType, minutes: number, hintsGiven: number) {
   const base = ANSWER_POINTS[type];

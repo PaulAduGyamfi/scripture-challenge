@@ -28,7 +28,7 @@
 
 My strength was in my hair. Who am I? 🤔
 
-🎯 First right answer wins *3 points*!
+🎯 First right answer wins *5 points*!
 ⏳ Closes at 12 PM
 
 === 12:00 closeRiddle
@@ -40,8 +40,8 @@ _New riddle tomorrow at 10 AM!_ 🙌
 === 12:00 hint (12 PM)
 💡 *Extra hint* _(no more ⚡ speed bonus today)_: behest; lifelong
 
-=== 13:50 reminder: review
-⏰ *Midday Review* starts at 2 PM, in 10 minutes! 🔁🧠
+=== 13:50 reminder: wordsearch
+(nothing)
 
 === 14:00 newReview
 🔁 *Midday Review*
@@ -49,7 +49,7 @@ A verse we've had before. Do you remember it? 🧠
 
 📜 *OVN...*
 
-🎯 First correct answer wins *5 points*!
+🎯 First correct answer wins *7 points*!
 ⏳ Closes at 5 PM
 
 ☀️ This morning's puzzle is still open too.
@@ -77,7 +77,7 @@ Which Bible story is this? 🎬
 🧒🪨🗡️🗿
 
 🎯 Name the story _(who or where, not what the emoji show)_!
-First right answer wins *2 points*.
+First right answer wins *4 points*.
 ⏳ Closes at 8 PM
 
 === 20:00 closeEmojiGame
@@ -90,11 +90,11 @@ _See you tomorrow at 7 PM!_ 🙌
 📅 *This week's leaderboard*
 
 🥇 @111  *15 pts*
-🥈 @444  *6 pts*
-🥉 @333  *4 pts*
-4. @222  *2 pts*
-5. @555  *2 pts*
-(mentions: 111@c.us, 444@c.us, 333@c.us, 222@c.us, 555@c.us)
+🥈 @444  *8 pts*
+🥉 @333  *6 pts*
+4. @555  *4 pts*
+5. @222  *2 pts*
+(mentions: 111@c.us, 444@c.us, 333@c.us, 555@c.us, 222@c.us)
 
 === 21:00 reveal
 😮 *Nobody got it today!* It was:
@@ -128,7 +128,6 @@ _A new one comes at 7 AM_ ☀️
 ☀️ *7 AM*: Morning puzzle
 🧩 *10 AM*: Bible Riddle, until 12 PM
 💡 *12 PM*: Extra hint (the speed bonus ends)
-🔁 *2 PM*: Midday Review, until 5 PM
 🔦 *6 PM*: Last hint: the book
 😀 *7 PM*: Emoji Bible, until 8 PM
 🌙 *9 PM*: The answer, if nobody got it
@@ -140,24 +139,24 @@ _A new one comes at 7 AM_ ☀️
 🏆 *2026 season leaderboard*
 
 🥇 @111  *15 pts* · 1 win
-🥈 @444  *6 pts* · 0 wins
-🥉 @333  *4 pts* · 0 wins
-4. @222  *2 pts* · 0 wins
-5. @555  *2 pts* · 0 wins
-(mentions: 111@c.us, 444@c.us, 333@c.us, 222@c.us, 555@c.us)
+🥈 @444  *8 pts* · 0 wins
+🥉 @333  *6 pts* · 0 wins
+4. @555  *4 pts* · 0 wins
+5. @222  *2 pts* · 0 wins
+(mentions: 111@c.us, 444@c.us, 333@c.us, 555@c.us, 222@c.us)
 
 === 21:30 !week (asked by Kofi)
 📅 *This week's leaderboard*
 
 🥇 @111  *15 pts*
-🥈 @444  *6 pts*
-🥉 @333  *4 pts*
-4. @222  *2 pts*
-5. @555  *2 pts*
-(mentions: 111@c.us, 444@c.us, 333@c.us, 222@c.us, 555@c.us)
+🥈 @444  *8 pts*
+🥉 @333  *6 pts*
+4. @555  *4 pts*
+5. @222  *2 pts*
+(mentions: 111@c.us, 444@c.us, 333@c.us, 555@c.us, 222@c.us)
 
 === 21:30 !me (Kofi)
-📊 @222 · *#4 this season*
+📊 @222 · *#5 this season*
 ⭐ *2 points* · 🏅 0 wins
 ⚡ Fastest solve: none yet
 🔥 Streak: *0 days* (best 1)
@@ -196,10 +195,9 @@ _Solve today's puzzle to keep it going_ 🔥
 - 👍 *+1* for the start of the verse
 - ✅ *+1* for the next 3 after the winner
 
-🎮 *More games* _(first right answer wins)_
-- 🧩 10 AM Bible Riddle: *3 pts*
-- 🔁 2 PM Midday Review: *5 / 3 / 2 pts*
-- 😀 7 PM Emoji Bible: *2 pts*
+🎮 *More games*
+- 🧩 10 AM Bible Riddle: *5 pts*, first right answer
+- 😀 7 PM Emoji Bible: *4 pts*, first right answer
 
 🔥 Solve days in a row to build a streak and earn badges.
 
